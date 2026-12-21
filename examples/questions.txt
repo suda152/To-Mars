@@ -1,0 +1,14 @@
+1. 函数 $f(x)=x^2$ 在 $x=3$ 处的导数是多少？
+A. 3
+B. 6
+C. 9
+答案：B
+解析：$f'(x)=2x$，代入 $x=3$。
+
+2. 下列式子中哪些是正确的积化和差公式？
+A. $2\sin x\cos y=\sin(x+y)+\sin(x-y)$
+B. $2\cos x\cos y=\cos(x+y)+\cos(x-y)$
+C. $2\sin x\sin y=\cos(x+y)-\cos(x-y)$
+答案：AB
+知识点：积化和差
+解析：第三项右边应当是 $\cos(x-y)-\cos(x+y)$。

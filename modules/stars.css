@@ -1,0 +1,59 @@
+.stars-feature{
+  min-width:0;display:flex;flex-direction:column;justify-content:space-between;
+  padding:10px 16px;position:relative;text-align:center;align-items:center;
+}
+.stars-door{display:inline-flex;align-items:center;gap:3px;max-width:100%;color:inherit;font-weight:700;min-height:30px}
+.stars-feature:hover .icon{transform:translateX(4px)}
+.stars-feature h2{font-size:1rem;font-weight:700;line-height:1.45}
+.stars-feature h2,.stars-feature small{max-width:100%;overflow:hidden;display:block;white-space:nowrap;text-overflow:ellipsis}
+.stars-feature small{font-size:.8rem}
+.stars-feature .stars-equation{width:100%;font-size:clamp(.86rem,1.2vw,1rem);max-height:88px}
+.stars-equation{display:flex;align-items:center;min-width:0;max-width:100%;overflow:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:8px 2px}
+.stars-equation .katex-display{flex:none;margin:auto}
+.stars-search{display:flex;align-items:center;gap:10px;background:var(--paper);border-radius:30px;padding:0 16px;color:var(--muted)}
+.stars-search input{background:transparent;color:var(--text);padding:0;min-width:0;margin:0;min-height:52px}
+.stars-search .icon{margin:0;flex-shrink:0}
+.stars-empty{text-align:center;padding:52px 16px}
+.stars-empty b{font-size:1.075rem}
+.stars-empty p{color:var(--muted);margin-top:6px}
+.stars-batch{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:12px;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
+.stars-batch .secondary{margin-left:auto}
+.stars-batch button:disabled{opacity:.5}
+.stars-grid article:has(.check-card){cursor:pointer}
+.stars-grid article.marked{background:var(--tint);box-shadow:inset 4px 0 var(--accent)}
+.stars-row .check-card{position:relative}
+.stars-row .check-card::before{content:"";position:absolute;width:22px;height:22px;border:1.5px solid var(--edge);border-radius:50%}
+.stars-row .check-card .icon{visibility:hidden}
+.stars-row .check-card[aria-pressed=true]::before{background:var(--button);border-color:var(--button)}
+.stars-row .check-card[aria-pressed=true] .icon{position:relative;visibility:visible;color:white}
+.stars-row .star-added{color:var(--ok);white-space:nowrap;margin:0}
+.stars-subjects{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:thin}
+.stars-subjects button{flex:none;border-radius:22px;padding:6px 14px;background:var(--paper);color:var(--text)}
+.stars-subjects button[aria-pressed=true]{background:var(--button);color:white}
+.stars-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));background:var(--line);gap:1px;overflow:hidden}
+.stars-grid article{background:var(--paper);padding:5px 12px 10px;overflow-wrap:anywhere;display:flex;flex-direction:column;min-height:112px}
+.stars-grid article .stars-equation{flex:1;padding:3px 0;font-size:.86rem;max-height:28vh}
+.stars-grid small{margin-top:4px;font-size:.78rem}
+.stars-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stars-row h3{font-size:.94rem}
+.stars-row .symbol,.stars-form .back{color:var(--accent)}
+.stars-form .back{margin-left:12px;font-weight:700}
+.stars-form .stars-delete{margin-left:0;color:var(--error)}
+.stars-form label{margin-bottom:10px}
+.stars-form textarea{display:block;resize:vertical;width:100%;font:1rem/1.45 Consolas,monospace;color:var(--text);background:var(--bg);border:0;border-radius:16px;padding:12px 14px;caret-color:var(--accent)}
+.stars-form small{display:block;margin:10px 0;color:var(--muted)}
+.stars-form .stars-original{width:100%;object-fit:contain;max-height:168px;background:var(--bg);border-radius:12px}
+.stars-form .stars-equation{margin:12px 0 16px;padding:16px;max-height:200px;min-height:72px;border-radius:16px;background:var(--soft);color:var(--accent)}
+.stars-form [hidden],.stars [hidden]{display:none}
+.stars-form button:disabled{opacity:.5}
+dialog:has(.stars-form){width:min(560px,94%)}
+@media(max-width:860px){
+  .stars-feature{padding:4px 10px}
+}
+@media(max-width:420px){
+  .stars-batch{gap:6px}
+  .stars-batch button{font-size:.81rem;padding-inline:10px}
+  dialog:has(.stars-form){padding:16px}
+  .stars-form .back{margin-left:6px}
+  .stars-feature .stars-equation{font-size:.85rem}
+}

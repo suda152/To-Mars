@@ -1,0 +1,28 @@
+{
+  "name": "高等数学",
+  "questions": [
+    {
+      "title": "当 $a>0$ 时，$\\int_{-\\infty}^{+\\infty}e^{-ax^2}\\,dx$ 等于什么？",
+      "options": [
+        "$\\sqrt{\\pi/a}$",
+        "$\\pi/a$",
+        "$\\sqrt{a/\\pi}$",
+        "$\\pi a$"
+      ],
+      "answer": "A",
+      "section": "积分",
+      "topic": "高斯积分",
+      "explain": "令 $t=\\sqrt a x$，利用标准高斯积分即得。"
+    },
+    {
+      "title": "下列三角函数恒等式中，哪些成立？",
+      "options": [
+        "$\\sin^2 x+\\cos^2 x=1$",
+        "$\\sin 2x=2\\sin x\\cos x$",
+        "$\\cos 2x=2\\cos x$"
+      ],
+      "answer": "AB",
+      "explain": "第三项应为 $\\cos 2x=2\\cos^2 x-1$。"
+    }
+  ]
+}

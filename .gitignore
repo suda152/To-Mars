@@ -1,0 +1,37 @@
+# Private inputs, credentials and machine-specific files
+.codex-attachments/
+.codex/
+.env
+.env.*
+*.keystore
+*.p12
+*.jks
+*.pem
+*.key
+pass.txt
+local.properties
+android/.signing/
+
+# Build artifacts
+dist/
+android/build/
+*.apk
+*.idsig
+*-离线版.html
+*.aab
+node_modules/
+tmp/
+# Local promotional projects and media
+/宣传/
+*.log
+Thumbs.db
+.DS_Store
+
+# Local artwork from the retired demo
+/assets/dog.svg
+/assets/study.svg
+/assets/qm-[1-4].svg
+/assets/cn.svg
+/assets/co.svg
+/assets/ds.svg
+/assets/os.svg

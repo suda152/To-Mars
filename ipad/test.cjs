@@ -1,0 +1,83 @@
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path');
+const {execFileSync}=require('node:child_process');
+const root=path.resolve(__dirname,'..');
+const sample=execFileSync('git',['-c','safe.directory='+root.replaceAll('\\','/'),'show','HEAD:examples/mixed.json'],{cwd:root,encoding:'utf8'});
+(async()=>{
+  const browser=process.argv.includes('--chrome')?await require('playwright').chromium.launch({channel:'chrome'}):await webkit.launch();
+  try {
+    const p=await browser.newPage({viewport:{width:820,height:1180},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+    p.setDefaultTimeout(10000); p.setDefaultNavigationTimeout(60000);
+    const errors=[];
+    p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
+    await p.addInitScript(()=>{
+      window.webkit={messageHandlers:{mars:{async postMessage(msg){
+        window.receipt=msg;
+        return '已导出备份。';
+      }}}};
+    });
+    await p.goto(pathToFileURL(path.join(root,'dist/To-Mars-iPad/index.html')).href);
+    const tap=s=>{console.log(s);return p.tap(s)};
+    await tap('[data-action=import]');
+    await p.fill('[name=raw]',sample);
+    await tap('#bank-import>.confirm-actions .primary');
+    await tap('.bank-review .save-bank');
+    await tap('[data-action=sets]');
+    await tap('[data-action=sequence]');
+    await tap('header [data-tool=menu]');
+    await tap('[data-tool=ask]');
+    await tap('.ask-actions button');
+    await p.waitForFunction(()=>window.receipt?.action==='share');
+    assert(await p.evaluate(()=>receipt.width>0 && receipt.height>0 && receipt.x+receipt.width<=receipt.viewport));
+    await tap('.ask-dialog [data-action=close]');
+    await tap('.option[data-i="1"]');
+    await tap('[data-action=submit]');
+    await tap('[data-action=next]');
+    await p.waitForSelector('.ink-page');console.log('ink');
+    const canvas=p.locator('.ink-scroll');
+    await canvas.scrollIntoViewIfNeeded();
+    const b=await canvas.boundingBox();
+    await p.mouse.move(b.x+20,b.y+30);
+    await p.mouse.down();
+    await p.mouse.move(b.x+120,b.y+90,{steps:10});
+    await p.mouse.up();
+    await p.waitForSelector('.ink-page path');
+    console.log('stroke');await p.tap('#answer-text');await p.keyboard.insertText('手稿'); await p.waitForFunction(async()=>(await Manuscripts.snapshot())[0]?.parts[0].text==='手稿');
+    await p.waitForSelector('#save-paper:text("已保存")');
+    console.log('reload'); await p.reload(); console.log('reloaded');
+    await p.waitForSelector('.ink-page path');
+    assert.equal(await p.inputValue('#answer-text'),'手稿');
+    for(const [width,height] of [[1180,820],[375,820],[820,1180]]){
+      console.log(width); await p.setViewportSize({width,height});
+      await p.waitForFunction(w=>innerWidth===w,width);
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      assert.equal(await p.locator('.ink-page path').count(),1);
+    }
+    await tap('#settings');
+    await tap('[data-group=updates]');
+    assert.match(await p.innerText('#updates'),/iPad/);
+    await tap('[data-group=backup]');
+    await tap('#backup-save');
+    await p.waitForFunction(()=>window.receipt?.action==='backup');
+    const text=await p.evaluate(()=>receipt.text);
+    assert(text.includes('手稿'));
+    const load=raw=>p.setInputFiles('#backup-file',{name:'backup.json',mimeType:'application/json',buffer:Buffer.from(raw)});
+    await load(text.replace('手稿','破损'));
+    await p.waitForSelector('#backup [role=status]:has-text("损坏")');
+    await load(text);
+    await Promise.all([p.waitForEvent('load',{timeout:60000}),tap('#backup .confirm-actions .primary')]);
+    const papers=await p.evaluate(()=>Manuscripts.snapshot());
+    assert.deepEqual(papers,JSON.parse(text).data.papers);
+    await tap('[data-action=exam]');
+    await tap('.exam-form button');
+    await tap('.exam-form button');
+    await tap('.exam-bar button');
+    await tap('#exam-end');
+    await tap('#print-exam');
+    await p.waitForFunction(()=>window.receipt?.action==='print' && !!document.querySelector('#print-paper'));
+    assert.deepEqual(errors,[]);
+    console.log('PASS iPad',browser.browserType().name());
+  } catch(e){console.error(e);throw e} finally {await browser.close()}
+})();

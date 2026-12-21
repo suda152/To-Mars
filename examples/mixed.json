@@ -1,0 +1,42 @@
+{
+  "name": "量子力学混合练习",
+  "questions": [
+    {
+      "title": "归一化态在全部可能测量结果上的概率之和为多少？",
+      "options": ["0", "1"],
+      "answer": "B",
+      "topic": "量子测量"
+    },
+    {
+      "kind": "composite",
+      "title": "厄米算符 $H$ 的归一化本征态 $|u\\rangle$ 和 $|v\\rangle$ 对应能量分别为 1 eV 和 4 eV。",
+      "topic": "量子测量",
+      "section": "算符与本征态",
+      "parts": [
+        {
+          "id": "a",
+          "kind": "proof",
+          "prompt": "证明这两个本征态正交。",
+          "points": 6,
+          "solution": "由厄米性和本征值为实数，$\\langle u|H|v\\rangle=E_u\\langle u|v\\rangle=E_v\\langle u|v\\rangle$。因 $E_u\\ne E_v$，故 $\\langle u|v\\rangle=0$。",
+          "rubric": [
+            {"id": "a1", "label": "正确利用厄米性与两条本征方程", "points": 4},
+            {"id": "a2", "label": "利用本征值不同推出内积为零", "points": 2}
+          ]
+        },
+        {
+          "id": "b",
+          "kind": "calculation",
+          "prompt": "粒子处于 $|\\psi\\rangle=(3|u\\rangle+4|v\\rangle)/5$，求能量平均值。",
+          "points": 4,
+          "solution": "概率为 $9/25$ 和 $16/25$，能量平均值为 $(9+64)/25=2.92$ eV。",
+          "numeric": {"value": 2.92, "absTol": 0.001, "relTol": 0, "unit": "eV", "unitFactors": {"eV": 1, "meV": 0.001}},
+          "rubric": [
+            {"id": "b1", "label": "正确计算概率并列出加权平均式", "points": 3},
+            {"id": "b2", "label": "结果及单位正确", "points": 1}
+          ]
+        }
+      ]
+    }
+  ]
+}

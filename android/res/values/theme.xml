@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">To Mars</string>
+    <color name="ink">#0D1529</color>
+    <style name="PracticeTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#E5E5DC</item>
+        <item name="android:statusBarColor">@color/ink</item>
+        <item name="android:navigationBarColor">@color/ink</item>
+        <item name="android:colorAccent">#91AFFF</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

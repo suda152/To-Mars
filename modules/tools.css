@@ -1,0 +1,74 @@
+/* Explore menu, distraction-free practice and temporary annotation */
+.tool-menu button{display:flex;width:100%;text-align:left;gap:17px;padding:17px 9px}
+.tool-menu button+button{border-top:1px solid var(--line)}
+.tool-menu button:hover:enabled{background:var(--soft)}
+.tool-menu button:disabled{opacity:.52}
+.tool-menu button>.icon:first-child{color:var(--accent)}
+.tool-menu span{flex:1}
+.tool-menu b,.tool-menu small{display:block}
+.tool-menu b{font-size:1.04rem;letter-spacing:.04em}
+.tool-menu small{margin-top:2px}
+.meta [data-tool="pen"]{margin-left:auto}
+.meta [data-tool="pen"]+.fav{margin-left:0}
+.meta [data-tool="pen"][aria-pressed="true"]{background:var(--disc-a);color:#14223a}
+.paper{position:relative}
+.paper .meta,.paper .foot{position:relative;z-index:2}
+.paper.drawing .meta{position:sticky;top:0;background:var(--paper)}
+.android .paper .foot{position:sticky}
+.tool-ink{position:absolute;top:0;left:0;width:100%;height:100%;z-index:1;cursor:crosshair;touch-action:none;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.tool-ink .ink{stroke:#000;stroke-width:2.4}
+.tool-ink .halo{stroke:#fff;stroke-width:4.6;opacity:.64}
+.focus-meta{display:none}
+body.focus-play{padding:0;background:var(--paper)}
+.focus-play header,.focus-play footer,.focus-play main>:not(.quiz),.focus-play .quiz>.flight,.focus-play .meta>b,.focus-play .swipe-tip{display:none}
+.focus-play .page-screen{background:var(--paper)}
+.focus-play main.wrap{padding-top:0;max-width:980px}
+.focus-play .quiz{display:block}
+.focus-play .meta{font-size:0;gap:4px}
+.focus-play .focus-meta{display:inline-flex;align-items:center;color:var(--muted);font-size:.875rem;white-space:nowrap;gap:6px}
+.focus-play .paper h3{margin-top:26px}
+@media(max-width:460px){
+  .top .tools{gap:1px}
+  .paper .meta{gap:3px}
+  .focus-play main.wrap{width:100%}
+  .focus-play .focus-meta{gap:1px}
+}
+@media(max-width:365px){
+  .top .brand{gap:7px;font-size:1.13rem}
+  .top .brand img{width:30px;height:30px}
+}
+@media(max-height:480px){
+  .android .paper .foot{position:relative}
+}
+
+/* Science calculator */
+.tool-calc input{font-size:1.35rem;letter-spacing:.02em;text-align:right;border-radius:16px 16px 0 0}
+.tool-calc output{display:block;min-height:43px;background:var(--bg);color:var(--accent);text-align:right;font-size:1.1rem;overflow-wrap:anywhere;padding:0 13px 10px;border-radius:0 0 16px 16px}
+.calc-keys,.calc-final{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:12px}
+.calc-keys button{min-height:46px;border-radius:14px;font-size:1.06rem;font-weight:650;background:var(--soft)}
+.calc-keys button:nth-child(-n+15),.calc-keys button:nth-child(19),.calc-keys button:nth-child(20),.calc-keys button:nth-child(24),.calc-keys button:nth-child(25){background:var(--tint);color:var(--accent)}
+.calc-keys button:nth-child(15){color:var(--error)}
+.calc-keys button:hover{background:var(--hover)}
+.calc-final{grid-template-columns:1fr 1fr}
+.calc-final .primary{font-size:1.2rem}
+
+/* Screenshot preview excludes the answer, notes made with the pen, and other UI. */
+dialog.ask-dialog{width:min(780px,94%);overflow:auto}
+.ask-fit{width:100%;position:relative;overflow:hidden}
+.ask-card{position:relative;left:50%;transform-origin:top center;width:720px;background:#f4f3eb;color:#15263b;overflow-wrap:anywhere;font:18px/1.85 "Segoe UI","Microsoft YaHei",sans-serif;padding:24px}
+.ask-card .formula{display:inline-block;max-width:100%;vertical-align:middle;overflow-wrap:anywhere;overflow:visible;white-space:normal}
+.ask-card .katex{font-size:1.08em;white-space:normal}
+.ask-card .katex .base{white-space:nowrap}
+.ask-card p{margin:12px 0 0;border-top:1px solid #d5d8d7;padding-top:10px}
+.ask-hint{margin:14px 0}
+.ask-hint textarea{display:block;margin:10px auto;width:100%}
+.ask-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px}
+.ask-actions [hidden]{display:none}
+
+/* New colors emerge directly beneath the appearance control. */
+.tool-disk{position:fixed;inset:0;z-index:1000}
+@media(prefers-reduced-motion:no-preference){
+  ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+  ::view-transition-new(root){animation:tool-reveal .43s cubic-bezier(.26,.65,.2,1) both}
+}
+@keyframes tool-reveal{from{clip-path:var(--tool-origin)}to{clip-path:var(--tool-extent)}}

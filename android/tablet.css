@@ -1,0 +1,76 @@
+/* Bundled into the tablet APK only. All sizes are in viewport CSS pixels. */
+html,body{height:100%;overflow:hidden}
+body{-webkit-tap-highlight-color:transparent;display:flex;flex-direction:column}
+header{flex:none}
+.page-viewport{flex:1;position:relative;overflow:hidden;isolation:isolate}
+.page-screen{position:absolute;top:0;right:0;bottom:0;left:0;overflow:auto;overscroll-behavior:contain;background:var(--bg);z-index:1;scroll-padding:16px 0 76px}
+.page-screen.leaving{pointer-events:none;z-index:0}
+.page-screen.leaving.on-top{z-index:2}
+.wrap{width:93%;max-width:1160px}
+.top{height:68px;gap:12px}
+.search{width:204px}
+.symbol,.search,.tabs button,.primary,.secondary,.back,.brand{min-height:48px;min-width:48px}
+.tools{gap:10px}
+.search span{display:inline}
+.tabs{gap:8px}
+.tabs button{padding-inline:16px}
+.sheet{gap:8px}
+.sheet button{width:48px;height:48px}
+.foot{position:sticky;bottom:0;background:var(--paper);padding:12px 0;margin:12px 0 -12px;z-index:1}
+.option{min-height:64px}
+.quiz{gap:18px}
+aside.flight.box{position:sticky;top:14px;max-height:calc(100vh - 97px);overflow:auto}
+.paper{padding:18px 24px 20px}
+.paper h3{font-size:1.2rem}
+main{padding-top:22px}
+main:has(.sub){padding-top:8px}
+.sub{margin:6px 0 16px}
+.row .flexText{min-height:48px}
+.row button.flexText{display:block}
+.row .back{white-space:nowrap}
+.formula{overscroll-behavior-x:contain}
+dialog{max-height:88vh;max-height:88dvh}
+@supports not (background:color-mix(in srgb, red 10%, blue)){
+  .option.good,.option.bad,.explain,.sheet button.good,.sheet button.bad{border:1px solid var(--mark)}
+  .option.good b,.option.bad b,.sheet button.good,.sheet button.bad{color:var(--mark)}
+  .explain{background:var(--soft)}
+}
+@supports not (width:min(100%,600px)){
+  dialog{width:90%;max-width:680px}
+  .row,.foot,.actions,.meta,.option,.sectionTitle{justify-content:space-between}
+  .chapter .details,.option .questionText,.brand img{margin-inline:10px}
+  .sheet button{margin:4px}
+}
+@media(max-width:1120px){
+  .catalog{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .topics .chapter:last-child:nth-child(odd){grid-column:1/-1}
+
+  .chapter{padding:19px;gap:16px}
+}
+@media(max-width:960px){
+  .quiz{grid-template-columns:minmax(0,1fr)}
+  aside.flight.box{position:static;max-height:none}
+  h1{font-size:1.875rem}
+  .search{background:var(--bg);border:0;justify-content:flex-start;gap:9px;padding:0 14px}
+}
+@media(max-width:840px),(max-height:480px){
+  .top{flex-wrap:nowrap}
+  .actions>*{min-height:48px}
+  .sectionTitle h2{flex-wrap:wrap}
+  .catalog{gap:12px}
+}
+@media(max-width:640px){
+  .catalog{grid-template-columns:minmax(0,1fr)}
+  .search{width:48px;border:0;padding:0;background:transparent;justify-content:center}
+  .search span{display:none}
+  .tabs button{padding-inline:8px}
+  .chapter{padding:14px 16px}
+  .paper{padding:14px}
+  .paper h3{font-size:1.1rem}
+  .sheet button{flex:none}
+}
+@media(max-height:480px){
+  .foot{position:static}
+  aside.flight.box{position:static;max-height:none}
+}
+kbd{display:none}

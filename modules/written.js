@@ -1,0 +1,250 @@
+const Written=(()=>{
+  let showSheet=false,split=36,flushText;
+  function flush(){
+    InkPad.finish();
+    flushText?.();
+  }
+  window.addEventListener('pagehide',flush);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
+  const reasons=['计算失误','公式遗忘','思路错误','证明不严谨','单位错误'];
+  function original(a){
+    return `<div class="original">${a.pages.some(s=>s.length)?InkPad.pages(a):''}<p>${rich(a.text)}</p><p>${rich(a.result)} ${a.result?esc(a.unit):''}</p>${Manuscripts.filled(a)?'':'纸上作答或留白'}</div>`;
+  }
+  function reference(p,a){
+    const check=Assessment.compare(a.result,a.unit,p.numeric);
+    return `<h3>参考解答</h3><p>${rich(p.solution)}</p>${p.numeric&&a.result?`<p>数值核对 · ${check===null?'请人工核对':check?'结果相符，过程另评':'结果不符'}</p>`:''}`;
+  }
+  function totals(doc,parts){
+    const missing=[];
+    parts.forEach((p,i)=>p.rubric.forEach((r,j)=>{if(doc.parts[i].scores[j]==null)missing.push(p.id+' · '+r.label);}));
+    if(missing.length)throw Error('未评：'+missing.join('、'));
+    const scores=parts.map((p,i)=>Assessment.grade(p,doc.parts[i].scores));
+    return scores.reduce((s,v)=>s+v,0);
+  }
+  function confirm(doc,parts){
+    doc.earned=totals(doc,parts);
+    doc.parts.forEach(a=>{a.confirmed=[...a.scores];a.confirmedReason=a.reason;});
+  }
+  function lock(doc,parts,time,exam=false){
+    if(doc.submitted)return;
+    doc.submitted=time;doc.max=parts.reduce((n,p)=>n+p.points,0);
+    if(exam&&!doc.parts.some(Manuscripts.filled)){
+      doc.parts.forEach(a=>a.scores.fill(0));confirm(doc,parts);
+    }
+  }
+  function rubric(p,a){
+    return p.rubric.map((r,i)=>`<div class="criterion">
+      <label>${rich(r.label)} · ${r.points} 分<input type="number" min="0" max="${r.points}" step="0.5" data-score="${i}" placeholder="未评" value="${a.scores[i]??''}"></label>
+      <button data-full="${i}">满分</button><button data-zero="${i}">零分</button></div>`).join('');
+  }
+  function suggestion(a){
+    const s=a.suggestion;
+    if(!s)return '';
+    return `<div class="advice"><h3>AI 建议</h3>${s.items.map(i=>`<p>${i.needsReview?'待复核':i.earned+' 分'} · ${esc(i.evidence)}</p>`).join('')}
+      <p>首处错误 · ${esc(s.firstError)}</p><p>修正 · ${esc(s.correction)}</p>
+      <button id="adopt">采用建议</button><button id="discard">舍弃</button></div>`;
+  }
+  async function compare(run,q,p,root){
+    const history=course.rounds.flatMap(r=>r.runs).filter(r=>r!==run&&r.written?.[q.id]?.submitted&&(!r.part||r.part===p.id));
+    if(!history.length)return;
+    const area=root.querySelector('.past');
+    area.innerHTML=`<select aria-label="对照原稿"><option value="">对照历次原稿</option>${history.map((r,i)=>`<option value="${i}">${new Date(r.written[q.id].submitted).toLocaleString()} · ${r.written[q.id].earned??'待评'}</option>`).join('')}</select><div></div>`;
+    const select=area.firstElementChild;
+    select.onchange=async()=>{
+      const i=select.value,box=area.lastElementChild;
+      box.innerHTML='';
+      if(i==='')return;
+      try{
+        const old=await Manuscripts.read(history[i],q);
+        const a=old.parts.find(a=>a.id===p.id);
+        if(select.value===i&&old.submitted&&a)box.innerHTML='<h3>历史原稿</h3>'+original(a);
+      }catch{box.textContent='无法读取历史原稿';}
+    };
+  }
+  function inputs(p,a){
+    return `<div class="pad"></div><details class="text-answer"><summary>文字作答</summary>
+      <label>文字或公式（选填）<textarea id="answer-text" rows="3">${esc(a.text)}</textarea></label><div class="math-preview">${rich(a.text)}</div></details>`;
+  }
+  function setupStemWindow(layout,toggle){
+    const box=layout.querySelector('.work-left');
+    layout.classList.toggle('floating',profile.floatingStem===true);
+    box.insertAdjacentHTML('afterbegin',`<div class="stem-bar">
+      <b>题干</b><button type="button" aria-label="收起悬浮题干">收起</button></div>`);
+    const bar=box.firstElementChild;
+    bar.querySelector('button').onclick=()=>{toggle.click();toggle.focus({preventScroll:true});};
+    let drag;
+    bar.onpointerdown=e=>{
+      if(e.button!==0||!e.isPrimary||e.target.closest('button'))return;
+      const rect=box.getBoundingClientRect();
+      drag={x:e.clientX-rect.left,y:e.clientY-rect.top};
+      bar.setPointerCapture(e.pointerId);
+    };
+    // Relative travel keeps the window inside the paper after rotation or text reflow.
+    bar.onpointermove=e=>{
+      if(!bar.hasPointerCapture(e.pointerId))return;
+      const area=layout.getBoundingClientRect(),rect=box.getBoundingClientRect();
+      const fraction=(offset,range)=>Math.max(0,Math.min(1,offset/Math.max(1,range)));
+      box.style.setProperty('--stem-x',fraction(e.clientX-drag.x-area.left,area.width-rect.width));
+      box.style.setProperty('--stem-y',fraction(e.clientY-drag.y-area.top-50,area.height-rect.height-50));
+    };
+  }
+  async function playWritten(q,tab=0){
+    flush();
+    const run=active,r=round,index=run.index,parts=Manuscripts.parts(run,q);
+    main.innerHTML=pageHead(run.title)+`<div class="quiz written"><section class="work box">正在读取原稿…</section></div>`;
+    const root=main.querySelector('.work'),live=()=>main.contains(root)&&active===run&&index===run.index;
+    let doc;
+    try{doc=await Manuscripts.read(run,q);}
+    catch{
+      if(live()){root.innerHTML='读取失败，未覆盖原稿。<button>重试</button>';root.querySelector('button').onclick=()=>playWritten(q,tab);}
+      return;
+    }
+    if(!live()||run.exam?.sealing&&!run.exam.closed)return;
+    const p=parts[tab],a=doc.parts[tab],locked=!!doc.submitted;
+    if(locked&&Exams.live())return Exams.finish();
+    const quiz=root.parentElement;
+    quiz.classList.toggle('expanded',!showSheet);
+    root.style.setProperty('--split',split+'%');
+    root.innerHTML=`<div class="meta"><b>${index+1} / ${run.ids.length}</b> ${q.type} · ${parts.reduce((s,p)=>s+p.points,0)} 分
+      <span class="focus-meta">${Explore.button()}<button data-tool="exit">退出沉浸</button></span>
+      <button id="sheet-toggle">答题卡</button>${star(q)}</div>
+      <div class="part-bar">${parts.map((part,i)=>`<button data-part="${i}" aria-pressed="${tab===i}">${esc(part.id)} · ${part.points} 分 <span> · ${Manuscripts.filled(doc.parts[i])?'已写':'未写'}</span></button>`).join('')}</div>
+      <details open class="stem"><summary>题干</summary><p>${rich(q.title)}</p>${BankFigures.html(q,true)}</details>
+      <h3>${rich(p.prompt)}</h3>
+      <div class="compare-tabs"><button>我的原稿</button><button>参考解答</button></div>
+      <div class="work-split ${locked?'marked':''}">
+        <div class="work-left">${locked?original(a)+'<div class="past"></div>':''}</div>
+        <div class="splitter" role="separator" aria-label="调整宽度"></div>
+        <div class="work-right">${locked?reference(p,a)+rubric(p,a)+`
+          <label>错因（可自填）<input id="reason" maxlength="80" list="reason-list" value="${esc(a.reason)}"></label>
+          <datalist id="reason-list">${reasons.map(v=>`<option>${v}</option>`).join('')}</datalist>
+          <button id="ask-grade">AI 辅助批改</button>${suggestion(a)}`:inputs(p,a)}</div>
+      </div>
+      <div class="work-status"><button id="save-paper" role="status">${doc.revision?'已保存':'尚未作答'}</button>
+      <span role="alert"></span></div>
+      <div class="work-actions"><button data-action="prev" ${index===0?'disabled':''}>上一题</button>
+      ${index<run.ids.length-1?`<button data-action="jump" data-i="${index+1}">下一题</button>`:''}
+      ${Exams.live()?'':locked?`<button id="grade" class="primary">${doc.earned==null?'确认评分':'更新评分 · '+doc.earned+' 分'}</button>`:'<button id="hand-in" class="primary">交卷</button>'}
+      ${!Exams.live()&&count(run)===run.ids.length?'<button data-action="finish">查看结果</button>':''}</div>`;
+    const find=s=>root.querySelector(s),status=find('#save-paper'),note=find('[role=alert]');
+    const layout=find('.work-split'),divider=find('.splitter');
+    if(!locked){
+      const stem=find('.stem'),summary=stem.querySelector('summary');
+      find('.work-left').append(stem);stem.append(find('h3'));find('.compare-tabs').remove();
+      const toggle=document.createElement('button');toggle.id='toggle-stem';
+      summary.hidden=true;find('.meta').insertBefore(toggle,find('#sheet-toggle'));
+      const update=()=>{layout.classList.toggle('hide-stem',!stem.open);toggle.textContent=stem.open?'收起题干':'展开题干';toggle.setAttribute('aria-expanded',stem.open);};
+      toggle.onclick=()=>{stem.open=!stem.open;update();};update();
+      setupStemWindow(layout,toggle);
+      if(parts.length===1)find('.part-bar').hidden=true;
+    }
+    else{
+      compare(run,q,p,root);
+      find('.compare-tabs').onclick=e=>layout.classList.toggle('show-original',e.target===find('.compare-tabs button'));
+    }
+    divider.onpointerdown=e=>divider.setPointerCapture(e.pointerId);
+    divider.onpointermove=e=>{
+      if(!divider.hasPointerCapture(e.pointerId))return;
+      const rect=layout.getBoundingClientRect();
+      split=Math.max(24,Math.min(62,(e.clientX-rect.left)*100/rect.width));
+      root.style.setProperty('--split',split+'%');
+    };
+    function toggle(){
+      quiz.querySelector('.flight')?.remove();
+      quiz.classList.toggle('expanded',!showSheet);
+      if(showSheet){quiz.insertAdjacentHTML('beforeend',flightCard());syncAnswerSheet();}
+      find('#sheet-toggle').textContent=showSheet?'收起答题卡':'答题卡';
+    }
+    toggle();find('#sheet-toggle').onclick=()=>{showSheet=!showSheet;toggle();};
+    root.querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{InkPad.finish();playWritten(q,+b.dataset.part);});
+    let serial=0,busy=false;
+    async function persist(){
+      const ticket=++serial;
+      status.textContent='保存中…';
+      find('[aria-pressed=true][data-part] span').textContent=Manuscripts.filled(a)?' · 已写':' · 未写';
+      try{
+        await Manuscripts.write(r,run,q,doc);
+        if(ticket===serial){
+          status.textContent='已保存';
+          if(live()&&showSheet&&Exams.live())toggle();
+        }
+        return true;
+      }catch{
+        if(ticket===serial)status.textContent='保存失败，重试';
+        return false;
+      }
+    }
+    status.onclick=()=>{if(Manuscripts.failed.has(doc.key))persist();};
+    if(Manuscripts.failed.has(doc.key))status.textContent='保存失败，重试';
+    if(!locked){
+      let timer;
+      function changed(){
+        status.textContent='保存中…';
+        clearTimeout(timer);
+        flushText=()=>{clearTimeout(timer);flushText=null;persist();};
+        timer=setTimeout(flushText,180);
+      }
+      InkPad.mount(find('.pad'),a,persist);
+      find('.work-right').prepend(find('.text-answer'));
+      find('#answer-text').oninput=e=>{a.text=e.target.value;find('.math-preview').innerHTML=rich(a.text);changed();};
+      if(Exams.live())return Exams.decorate();
+      find('#hand-in').onclick=()=>{
+        if(busy||doc.submitted)return;
+        flush();
+        const blank=doc.parts.filter(a=>!Manuscripts.filled(a)).map(a=>a.id);
+        openPanel('提交整题？',`<p>${blank.length?'未写小问：'+esc(blank.join('、'))+'。':''}交卷后原稿将锁定，所有小问一起核分。</p><div class="confirm-actions"><button class="secondary" data-action="close">返回补写</button><button class="primary" id="confirm-paper">确认交卷</button></div>`);
+        $('#confirm-paper').onclick=async()=>{
+          if(busy||!live()||doc.submitted)return;
+          busy=true;panel.close();root.inert=true;
+          lock(doc,parts,Date.now());
+          const ok=await persist();
+          if(!ok&&!run.written?.[q.id]?.submitted){delete doc.submitted;root.inert=false;busy=false;return;}
+          if(live())playWritten(q,tab);
+        };
+      };
+    }else{
+      root.querySelectorAll('[data-score]').forEach((input,i)=>{
+        input.oninput=()=>{a.scores[i]=input.value===''?null:input.valueAsNumber;persist();};
+        for(const [key,v] of [['full',p.rubric[i].points],['zero',0]])find('[data-'+key+'="'+i+'"]').onclick=()=>{input.value=v;input.oninput();};
+      });
+      find('#reason').oninput=e=>{a.reason=e.target.value;persist();};
+      find('#grade').onclick=async()=>{
+        if(busy)return;
+        try{confirm(doc,parts);}catch(err){note.textContent=err.message;return;}
+        busy=true;
+        if(await persist()&&live()){
+          toast('已评分 '+doc.earned+' / '+doc.max);
+          if(count(run)===run.ids.length)go('result/'+run.id);else playWritten(q,tab);
+        }
+        busy=false;
+      };
+      function suggest(s){
+        if(!live())return;
+        a.suggestion=s;persist();playWritten(q,tab);
+      }
+      find('#ask-grade').onclick=()=>Grading.offer(run,q,p,a,doc,suggest);
+      if(a.suggestion){
+        find('#discard').onclick=()=>suggest(null);
+        find('#adopt').onclick=()=>{a.suggestion.items.forEach((v,i)=>{if(!v.needsReview)a.scores[i]=v.earned;});suggest(a.suggestion);};
+      }
+    }
+  }
+  async function report(root,run,q){
+    const doc=await Manuscripts.read(run,q),parts=Manuscripts.parts(run,q);
+    if(!root.isConnected||active!==run||!doc.submitted)return;
+    root.innerHTML=`<h3>${rich(q.title)} · ${doc.earned==null?'待评':doc.earned+'/'+doc.max+' 分 · '+(doc.earned===doc.max?'完全掌握':doc.earned?'部分掌握':'未掌握')}</h3>`+
+      parts.map((p,i)=>{
+        const a=doc.parts[i],points=a.confirmed?.reduce((s,v)=>s+v,0);
+        return `<section><h4>${esc(p.id)} · ${rich(p.prompt)} · ${points??'—'} / ${p.points}</h4>
+          ${p.rubric.map((r,j)=>`<p class="${a.confirmed?.[j]<r.points?'loss':''}">${rich(r.label)} · ${a.confirmed?.[j]??'—'} / ${r.points}</p>`).join('')}
+          ${a.confirmedReason?'<p>错因 · '+esc(a.confirmedReason)+'</p>':''}
+          ${points<p.points?`<button data-repeat="${i}">单练第 ${esc(p.id)} 问</button>`:''}</section>`;
+      }).join('')+`<button data-action="jump" data-i="${run.ids.indexOf(q.id)}">${doc.earned==null?'继续评分':'查看原稿与改分'}</button><button class="repeat-all">重练整题</button>`;
+    root.querySelector('.repeat-all').onclick=()=>start([q],q.type+' · 重练');
+    root.querySelectorAll('[data-repeat]').forEach(b=>b.onclick=()=>{
+      const part=parts[+b.dataset.repeat].id;
+      start([q],'单练第 '+part+' 问',{part,sourceRun:run.id});
+    });
+  }
+  return {flush,play:playWritten,lock,report,original,reference,reasons};
+})();
