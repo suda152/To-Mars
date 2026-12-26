@@ -74,7 +74,8 @@ const {zipSync,strToU8}=require('fflate');
     await click('.pad [data-ink=shape]');await click('.pad [data-shape='+shape+']');
     await stroke('.pad .ink-scroll');
     const coords=await p.locator('.pad .ink-page path').first().getAttribute('d');
-    assert.equal(coords.split('l')[0].match(/-?\d+/g).length,count,shape);
+    if(shape==='circle'||shape==='ellipse')assert.equal(coords.split('A').length,3,shape);
+    else assert.equal(coords.split('l')[0].match(/-?\d+/g).length,count,shape);
     await click('.pad [data-ink=undo]');
     assert.equal(await p.locator('.pad .ink-page path').count(),0);
   }

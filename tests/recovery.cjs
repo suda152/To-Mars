@@ -44,7 +44,11 @@ const fs=require('fs');
  const rect=await pad.boundingBox(),cdp=await p.context().newCDPSession(p);
  const touch=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map((x,id)=>({x:rect.x+x,y:rect.y+80,id}))});
  await touch('touchStart',[50]);await touch('touchMove',[150]);await touch('touchEnd',[]);
- await wait('.ink-page path');await touch('touchStart',[50]);await touch('touchStart',[50,100]);await touch('touchMove',[40,150]);await touch('touchEnd',[]);
+ // A perfectly horizontal SVG centerline has zero bounding-box height.
+ const line=p.locator('.ink-page path').first();
+ await line.waitFor({state:'attached'});
+ assert(await line.evaluate(el=>el.getTotalLength()>0&&el.isPointInStroke(el.getPointAtLength(el.getTotalLength()/2))));
+ await touch('touchStart',[50]);await touch('touchStart',[50,100]);await touch('touchMove',[40,150]);await touch('touchEnd',[]);
  assert.equal(await p.locator('.ink-page path').count(),1);
  {await click('[data-ink=more-tools]');await click('[data-ink=add]');}await wait('#save-paper:text("已保存")');
  await click('#hand-in');await click('#confirm-paper');await wait('#grade');

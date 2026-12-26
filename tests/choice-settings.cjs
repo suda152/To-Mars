@@ -14,6 +14,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
     assert(!await p.isChecked(id));await click(id);
   }
   await click('#settings-drawer [data-action=close]');
+  // The synthetic bank only contains single-answer questions.
+  await p.evaluate(()=>{
+    Object.assign(course.bank.subjects[0].questions.at(-1),{answer:'AC',type:'多选题'});
+    save();
+  });
   await p.reload();
   await p.evaluate(()=>{
     const singles=questions.filter(q=>q.answer.length===1);

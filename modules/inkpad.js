@@ -1,9 +1,19 @@
 const InkPad=(()=>{
-  const width=900,height=1160;
+  const width=900,height=1160,ovalSteps=96;
   const palette=['#172d50','#225fc5','#009985','#258238','#d44448','#df7419','#804dce','#be317d'];
   const names=['墨黑','蓝','青','绿','红','橙','紫','玫红'];
   let finger=false,weight=3,color=0,pattern='lines',finishActive;
-  const path=s=>'M'+s.xy.map(Number).join(' ')+'l.01 .01';
+  function path(s){
+    const xy=s.xy.map(Number);
+    if(s.curve)return InkCurve.path(xy);
+    if(s.oval&&xy.length===2*(ovalSteps+1)){
+      // Opposite points give the two diameters. Keep xy for legacy readers.
+      const rx=Math.abs(xy[0]-xy[ovalSteps])/2,ry=Math.abs(xy[ovalSteps/2+1]-xy[ovalSteps*1.5+1])/2;
+      const arc='A'+rx+' '+ry+' 0 0 1 ';
+      return 'M'+xy[0]+' '+xy[1]+arc+xy[ovalSteps]+' '+xy[1]+arc+xy[0]+' '+xy[1];
+    }
+    return 'M'+xy.join(' ')+'l.01 .01';
+  }
   const paint=s=>Number.isInteger(s.color)&&palette[s.color]?palette[s.color]:palette[0];
   function page(strokes,index,h=height,photo=''){
     return `<svg class="ink-page" viewBox="0 0 ${width} ${Number(h)}" data-page="${index}" aria-label="原稿第 ${index+1} 页">${photo?`<image href="${esc(photo)}" width="900" height="${Number(h)}" preserveAspectRatio="none"/>`:''}${strokes.map(s=>`<path d="${path(s)}" stroke="${paint(s)}" stroke-width="${Number(s.width)}"/>`).join('')}</svg>`;
@@ -34,9 +44,9 @@ const InkPad=(()=>{
     }
     const circle=type==='circle',cx=circle?a:a+dx/2,cy=circle?b:b+dy/2;
     const rx=circle?r:dx/2,ry=circle?r:dy/2,points=[];
-    for(let i=0;i<96;i++){
-      const t=i*Math.PI/48;
-      points.push(Math.round(cx+rx*Math.cos(t)),Math.round(cy+ry*Math.sin(t)));
+    for(let i=0;i<ovalSteps;i++){
+      const t=2*i*Math.PI/ovalSteps;
+      points.push(Math.round((cx+rx*Math.cos(t))*100)/100,Math.round((cy+ry*Math.sin(t))*100)/100);
     }
     return [...points,points[0],points[1]];
   }
@@ -170,32 +180,32 @@ const InkPad=(()=>{
     };
     function finish(discard=false){
       if(!drawing)return;
-      const {index,before}=drawing;drawing=null;
+      const {index,before,writer}=drawing;drawing=null;
       if(discard){a.pages[index]=before;redraw(index);}
-      else remember(index,before);
+      else {writer?.finish();remember(index,before);}
     }
     if(!photo)finishActive=finish;
     function intersects(s,x,y){
-      for(let i=0;i<s.xy.length;i+=2){
-        const u=s.xy[i],v=s.xy[i+1],dx=(s.xy[i+2]??u)-u,dy=(s.xy[i+3]??v)-v;
+      const xy=InkCurve.hitPoints(s);
+      for(let i=0;i<xy.length;i+=2){
+        const u=xy[i],v=xy[i+1],dx=(xy[i+2]??u)-u,dy=(xy[i+3]??v)-v;
         const t=Math.max(0,Math.min(1,((x-u)*dx+(y-v)*dy)/(dx*dx+dy*dy||1)));
         if(Math.hypot(u+t*dx-x,v+t*dy-y)<19)return true;
       }
       return false;
     }
     function point(e){
-      const {rect,index,stroke,node}=drawing;
+      const {rect,index,stroke,node,writer}=drawing;
+      if(writer)return writer.draw(e);
       const x=Math.round((e.clientX-rect.left)*width/rect.width),y=Math.round((e.clientY-rect.top)*h/rect.height);
       if(eraser){
         const old=a.pages[index];
         a.pages[index]=old.filter(s=>!intersects(s,x,y));
         if(old.length!==a.pages[index].length)redraw(index);
       }else{
-        if(shape==='free')stroke.xy.push(x,y);
-        else{
-          drawing.anchor??=[x,y];
-          stroke.xy=geometry(shape,...drawing.anchor,x,y);
-        }
+        drawing.anchor??=[x,y];
+        stroke.xy=geometry(shape,...drawing.anchor,x,y);
+        if(shape==='circle'||shape==='ellipse')stroke.oval=true;
         node.setAttribute('d',path(stroke));
       }
     }
@@ -215,6 +225,7 @@ const InkPad=(()=>{
       }
       if(e.pointerType==='pen'){finish(true);fingers.clear();gesture=null;}
       if(drawing)return;
+      const rect=svg.getBoundingClientRect();
       const index=+svg.dataset.page,before=a.pages[index],stroke={width:weight,color,xy:[]};
       let node;
       if(!eraser){
@@ -222,7 +233,11 @@ const InkPad=(()=>{
         node.setAttribute('stroke',paint(stroke));node.setAttribute('stroke-width',weight);svg.append(node);
         a.pages[index]=[...before,stroke];
       }
-      drawing={index,before,stroke,node,rect:svg.getBoundingClientRect(),id:e.pointerId,pen:e.pointerType==='pen'};
+      drawing={index,before,stroke,node,rect,id:e.pointerId,pen:e.pointerType==='pen'};
+      if(!eraser&&shape==='free'){
+        stroke.curve=true;
+        drawing.writer=InkCurve.writer([node],stroke.xy,rect,width/rect.width,h/rect.height);
+      }
       selected=index;point(e);
     };
     port.onpointermove=e=>{
@@ -235,7 +250,7 @@ const InkPad=(()=>{
     };
     port.onlostpointercapture=port.onpointerup=port.onpointercancel=e=>{
       if(drawing?.id===e.pointerId){
-        if(drawing.anchor&&e.type==='pointerup')point(e);
+        if(e.type==='pointerup')point(e);
         finish(!!drawing.anchor&&e.type==='pointercancel');
       }
       if(fingers.delete(e.pointerId))gesture=fingers.size?measure():null;

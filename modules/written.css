@@ -46,6 +46,17 @@
 .summary .written-report p{font-size:1rem;margin:6px 0}
 .advice,.past{padding:10px}
 .grade-preview{overflow-wrap:anywhere}
+#panel:has(.written-tutor){width:min(680px,94vw)}
+.written-tutor{overflow-wrap:anywhere;line-height:1.7}
+.written-tutor .nav-choice label{flex:1;cursor:pointer}
+.written-tutor .nav-choice span{font-size:.92rem;padding:0 4px}
+.written-tutor p,.written-tutor [role=status]{font-size:.88rem;color:var(--muted);margin:12px 0}
+.written-tutor summary{color:var(--accent);cursor:pointer}
+.written-tutor pre{font:inherit;font-size:.88rem;white-space:pre-wrap;user-select:text}
+.written-tutor img{max-width:100%;max-height:32vh}
+.written-tutor .api-actions{padding:12px 0;border-bottom:1px solid var(--line)}
+.tutor-answer{white-space:pre-wrap;line-height:1.85;user-select:text}
+.work .work-actions button.explain-written:not(.primary,.symbol){background:var(--tint);color:var(--accent)}
 #vision,.exam-form [type=checkbox]{width:20px;min-height:20px;vertical-align:middle}
 .exam-bar{justify-content:space-between;color:var(--accent);font-variant-numeric:tabular-nums}
 .exam-live #sections,.exam-live #nav-toggle,.exam-live #settings,.exam-live .search,.exam-live .back,.exam-live .fav{display:none!important}
@@ -163,6 +174,8 @@ body.focus-play .work .meta>b{display:inline}
  .focus-play .work:has(.pad) .work-actions button:not(.symbol){font-size:.8rem;padding-inline:6px}
 }
 @media(max-width:440px){
+ .focus-play .work:has(.pad) .work-actions button:not(.symbol){padding-inline:4px}
+ .focus-play .work:has(.pad) .work-actions [data-action=prev]:disabled{display:none}
  .work .ink-tools button:not(.symbol,.primary){padding-inline:5px;min-width:31px}
  .work .ink-tools small{font-size:.7rem}
  .focus-play .work:has(.pad){padding-inline:5px}

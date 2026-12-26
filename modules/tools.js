@@ -55,34 +55,28 @@ const Explore=(()=>{
     control.title='退出批注并清除';
     toast('黑笔已开启，再点一次清除批注');
     let stroke;
-    const appendPoints=(lines,e,tap)=>{
-      const r=layer.getBoundingClientRect();
-      for(const line of lines){
-        const p=layer.createSVGPoint();
-        p.x=e.clientX-r.left+(tap ? 0.01 : 0);
-        p.y=e.clientY-r.top;
-        line.points.appendItem(p);
-      }
-    };
     layer.onpointerdown=e=>{
       if(e.button!==0||stroke)return;
       e.preventDefault();
       layer.setPointerCapture(e.pointerId);
       const lines=['halo','ink'].map(kind=>{
-        const line=document.createElementNS(ns,'polyline');
+        const line=document.createElementNS(ns,'path');
         line.setAttribute('class',kind);
         layer.appendChild(line);
         return line;
       });
-      appendPoints(lines,e,true);
-      appendPoints(lines,e,false);
-      stroke={id:e.pointerId,lines};
+      stroke={id:e.pointerId,writer:InkCurve.writer(lines,[],layer.getBoundingClientRect())};
+      stroke.writer.draw(e);
     };
     layer.onpointermove=e=>{
       if(!stroke||stroke.id!==e.pointerId)return;
-      appendPoints(stroke.lines,e,false);
+      stroke.writer.draw(e);
     };
-    layer.onlostpointercapture=e=>{if(stroke&&e.pointerId===stroke.id)stroke=null;};
+    layer.onpointerup=layer.onpointercancel=layer.onlostpointercapture=e=>{
+      if(!stroke||stroke.id!==e.pointerId)return;
+      if(e.type==='pointerup')stroke.writer.draw(e);
+      stroke.writer.finish();stroke=null;
+    };
   }
   function reset(){
     clearPen();

@@ -88,6 +88,19 @@ const Written=(()=>{
       box.style.setProperty('--stem-y',fraction(e.clientY-drag.y-area.top-50,area.height-rect.height-50));
     };
   }
+  function nextQuestion(run,q){
+    const index=run.ids.indexOf(q.id);
+    if(index>=0&&index+1<run.ids.length)return ()=>jump(index+1);
+    if(run.exam)return;
+    const pending=run.ids.findIndex(id=>id!==q.id&&!Assessment.submitted(run,id));
+    if(pending>=0)return ()=>jump(pending);
+    if(run.ids.length!==1)return;
+    const next=questions.slice(questions.indexOf(q)+1).find(item=>item.subject===q.subject&&item.kind);
+    if(next)return ()=>{
+      flush();
+      start([next],next.subject.name+' · 第 '+next.no+' 题');
+    };
+  }
   async function playWritten(q,tab=0){
     flush();
     const run=active,r=round,index=run.index,parts=Manuscripts.parts(run,q);
@@ -102,7 +115,7 @@ const Written=(()=>{
     if(!live()||run.exam?.sealing&&!run.exam.closed)return;
     const p=parts[tab],a=doc.parts[tab],locked=!!doc.submitted;
     if(locked&&Exams.live())return Exams.finish();
-    const quiz=root.parentElement;
+    const quiz=root.parentElement,next=nextQuestion(run,q);
     quiz.classList.toggle('expanded',!showSheet);
     root.style.setProperty('--split',split+'%');
     root.innerHTML=`<div class="meta"><b>${index+1} / ${run.ids.length}</b> ${q.type} · ${parts.reduce((s,p)=>s+p.points,0)} 分
@@ -123,11 +136,14 @@ const Written=(()=>{
       <div class="work-status"><button id="save-paper" role="status">${doc.revision?'已保存':'尚未作答'}</button>
       <span role="alert"></span></div>
       <div class="work-actions"><button data-action="prev" ${index===0?'disabled':''}>上一题</button>
-      ${index<run.ids.length-1?`<button data-action="jump" data-i="${index+1}">下一题</button>`:''}
+      ${next?'<button class="written-next">下一题</button>':''}
+      ${Exams.live()?'':'<button class="explain-written">AI 解析</button>'}
       ${Exams.live()?'':locked?`<button id="grade" class="primary">${doc.earned==null?'确认评分':'更新评分 · '+doc.earned+' 分'}</button>`:'<button id="hand-in" class="primary">交卷</button>'}
       ${!Exams.live()&&count(run)===run.ids.length?'<button data-action="finish">查看结果</button>':''}</div>`;
     const find=s=>root.querySelector(s),status=find('#save-paper'),note=find('[role=alert]');
     const layout=find('.work-split'),divider=find('.splitter');
+    if(next)find('.written-next').onclick=()=>{if(live())next();};
+    if(!Exams.live())find('.explain-written').onclick=()=>WrittenTutor.open(run,q,p,next);
     if(!locked){
       const stem=find('.stem'),summary=stem.querySelector('summary');
       find('.work-left').append(stem);stem.append(find('h3'));find('.compare-tabs').remove();
@@ -238,9 +254,20 @@ const Written=(()=>{
         return `<section><h4>${esc(p.id)} · ${rich(p.prompt)} · ${points??'—'} / ${p.points}</h4>
           ${p.rubric.map((r,j)=>`<p class="${a.confirmed?.[j]<r.points?'loss':''}">${rich(r.label)} · ${a.confirmed?.[j]??'—'} / ${r.points}</p>`).join('')}
           ${a.confirmedReason?'<p>错因 · '+esc(a.confirmedReason)+'</p>':''}
+          <button data-explain-part="${i}">AI 解析</button>
           ${points<p.points?`<button data-repeat="${i}">单练第 ${esc(p.id)} 问</button>`:''}</section>`;
       }).join('')+`<button data-action="jump" data-i="${run.ids.indexOf(q.id)}">${doc.earned==null?'继续评分':'查看原稿与改分'}</button><button class="repeat-all">重练整题</button>`;
     root.querySelector('.repeat-all').onclick=()=>start([q],q.type+' · 重练');
+    const next=nextQuestion(run,q);
+    if(next&&run.ids.length===1){
+      const button=document.createElement('button');
+      button.className='written-next';
+      button.textContent='下一题';
+      button.onclick=next;
+      root.append(button);
+    }
+    root.querySelectorAll('[data-explain-part]').forEach(b=>b.onclick=()=>
+      WrittenTutor.open(run,q,parts[+b.dataset.explainPart],next));
     root.querySelectorAll('[data-repeat]').forEach(b=>b.onclick=()=>{
       const part=parts[+b.dataset.repeat].id;
       start([q],'单练第 '+part+' 问',{part,sourceRun:run.id});

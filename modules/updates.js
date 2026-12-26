@@ -82,7 +82,7 @@
         <p role="status"></p>
       </div>
       <div id="backup"></div>
-      <div id="updates"><section><div class="setting-row"><b>软件更新</b><span>To Mars 1.6.0</span></div>
+      <div id="updates"><section><div class="setting-row"><b>软件更新</b><span>To Mars 1.6.1</span></div>
       ${window.MarsAndroid?`<p>应用会自动从 GitHub 检查新版本，确认后才下载安装包。</p>
       <p id="online-report" role="status"></p>
       <div class="confirm-actions"><button class="secondary" id="check-online">检查更新</button>
