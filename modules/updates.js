@@ -58,6 +58,7 @@
         </div>
       </div>
       <p>悬浮窗可拖动标题栏，收起后可从顶部展开题干。</p>
+      <div class="ink-settings"><b>手写笔</b><div class="ink-feel"></div></div>
       <label class="setting-row motto-row"><b>主页励志语</b>
         <input type="checkbox" role="switch" id="motto-on"></label>
       <div id="motto-fonts" role="group" aria-label="励志语字体">
@@ -82,7 +83,7 @@
         <p role="status"></p>
       </div>
       <div id="backup"></div>
-      <div id="updates"><section><div class="setting-row"><b>软件更新</b><span>To Mars 1.6.1</span></div>
+      <div id="updates"><section><div class="setting-row"><b>软件更新</b><span>To Mars 1.6.2</span></div>
       ${window.MarsAndroid?`<p>应用会自动从 GitHub 检查新版本，确认后才下载安装包。</p>
       <p id="online-report" role="status"></p>
       <div class="confirm-actions"><button class="secondary" id="check-online">检查更新</button>
@@ -177,6 +178,15 @@
     drawer.addEventListener('close',()=>{if(motto.value!==motto.defaultValue)save();},{once:true});
     motto.defaultValue=motto.value;
     const stems=$('#stem-choice');
+    InkFeel.mount(drawer.querySelector('.ink-feel'));
+    const feel=drawer.querySelector('.ink-feel details');
+    feel.ontoggle=()=>{
+      if(!feel.open||!drawer.open||feel.querySelector('.ink-trial'))return;
+      const trial=document.createElement('div');
+      trial.className='ink-trial';
+      feel.append(trial);
+      InkPad.trial(trial);
+    };
     for(const [id,key] of [['auto-next','autoNext'],['shuffle-options','shuffleOptions']]){
       const control=$('#'+id);
       control.checked=profile[key]===true;

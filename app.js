@@ -46,6 +46,8 @@ const source = q => esc(q.subject.name)+' · 第 '+q.no+' 题';
 const paths = {
   filter:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm6 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
   down:'m5 9 7 7 7-7',
+  undo:'m8 5-5 5 5 5M3 10h11a6 6 0 0 1 6 6v3',
+  redo:'m16 5 5 5-5 5M21 10H10a6 6 0 0 0-6 6v3',
   upload:'M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6',
   bars:'M3 6h18M3 12h13M3 18h18',
   rail:'M3 4h18v16H3ZM9 4v16M6 8v.1M6 12v.1M6 16v.1',
@@ -432,8 +434,9 @@ function review(){
   };
   main.querySelectorAll('.review-filters select').forEach(Choices.mount);
 }
-function go(route){
+function go(route,replace=false){
   if(location.hash==='#'+route) render();
+  else if(replace)location.replace('#'+route);
   else location.hash=route;
 }
 const score=run=>Assessment.stats([run],byId).hits;
@@ -468,7 +471,7 @@ function start(qs,title,extra={}){
   if(qs.some(q=>q.kind))Manuscripts.identify(course,latest,run);
   latest.runs.unshift(run);
   if(!save()&&(run.paperKey||run.exam)){latest.runs.shift();return toast('无法保存本次练习，请释放本机空间');}
-  Logbook.reset();go('play/'+run.id);
+  Logbook.reset();go('play/'+run.id,!!extra.writtenSeries&&page==='play');
 }
 function star(q){
   return `<button class="symbol fav" aria-label="${favorite(q)?'取消收藏':'收藏题目'}" aria-pressed="${favorite(q)}" data-action="star" data-i="${questions.indexOf(q)}">${icon('star',22)}</button>`;
@@ -481,13 +484,14 @@ function stagesFor(total){
     return {label,start,end:start+n+(i<extra?1:0)};
   });
 }
+function sheetButton(run,id,i,number,current){
+  const outcome=run&&!Exams.live()&&Assessment.outcome(run,byId.get(id));
+  const status=outcome||(run?.picks?.[id]||run?.written?.[id]?.filled?'draft':'');
+  const label=({good:'答对',bad:'答错',pending:'待评',draft:'已写'})[status]||'未答';
+  return `<button data-action="jump" data-i="${i}" aria-label="第 ${esc(number)} 题，${label}" ${current?'aria-current="step"':''} class="${status} ${current?'current':''}">${esc(number)}</button>`;
+}
 function answerSheet(){
-  const buttons=active.ids.map((id,i)=>{
-    const current=page==='play'&&active.index===i;
-    const status=Exams.live()?(active.picks[id]||active.written?.[id]?.filled?'draft':''):Assessment.outcome(active,byId.get(id));
-    const label=({good:'答对',bad:'答错',pending:'待评',draft:'已写'})[status]||'未答';
-    return `<button data-action="jump" data-i="${i}" aria-label="第 ${i+1} 题，${label}" ${current?'aria-current="step"':''} class="${status} ${current?'current':''}">${i+1}</button>`;
-  });
+  const buttons=active.ids.map((id,i)=>sheetButton(active,id,i,i+1,page==='play'&&active.index===i));
   return `<div class="sheet">${buttons.join('')}</div>`;
 }
 // The rocket follows the quadratic arc in the chart's 400 × 100 coordinate space.
@@ -552,9 +556,9 @@ function animateQuestion(from){
   main.querySelector('.paper').animate([{transform:`translateX(${a<b?100:-100}%)`,opacity:.64},{transform:'none',opacity:1}],{...timing,duration:245});
 }
 function play(){
-  Explore.reset();
   const {index,ids,answers,picks} = active;
   const q=byId.get(ids[index]);
+  Explore.reset(q);
   if(q.kind){Written.play(q);return;}
   const submitted=answers[q.id], chosen=submitted||picks[q.id]||'', ok=submitted===q.answer;
   const view=optionView(active,q);
@@ -824,7 +828,11 @@ document.addEventListener('keydown',e=>{
   if($('dialog[open]')||e.target.closest('input,textarea,select,[contenteditable]')||e.ctrlKey||e.altKey||e.metaKey)return;
   if(e.key==='/'&&!Exams.live()){e.preventDefault();searchPanel();}
   else if(page==='play'&&['ArrowLeft','ArrowRight'].includes(e.key)){
-    e.preventDefault();jump(active.index+(e.key==='ArrowRight'?1:-1));
+    e.preventDefault();
+    const next=e.key==='ArrowRight';
+    if(byId.get(active.ids[active.index]).kind){
+      if(!e.repeat&&!main.inert)main.querySelector(next?'.written-nav .written-next':'.written-prev')?.click();
+    }else jump(active.index+(next?1:-1));
   }
   else if(page==='play'&&/^[a-hA-H]$/.test(e.key))select(e.key.toUpperCase().charCodeAt(0)-65);
 });

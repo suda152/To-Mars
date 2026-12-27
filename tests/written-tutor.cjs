@@ -36,16 +36,16 @@ const fs=require('node:fs');
   assert.match(await p.evaluate(()=>sent[1]),/不要写完整推导/);
   await click('.written-tutor .written-next');await wait('.explain-written');
   assert.equal(await p.evaluate(()=>active.index),1);
-  await p.evaluate(()=>document.body.classList.add('focus-play'));
+  assert(await p.isHidden('header'));
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  await click('.work-actions [data-action=prev]');await click('[data-part="1"]');
+  await click('.written-nav .written-prev');await wait('[data-part="1"][aria-pressed=true]');
   await click('.text-answer summary');assert.equal(await p.inputValue('#answer-text'),'学生私密草稿');
   await click('.explain-written');await wait('.tutor-answer .katex');
   assert.equal(await p.evaluate(()=>sent.length),2);
   await click('.written-tutor [data-action=close]');await click('.work [data-tool=exit]');
   await click('#hand-in');await click('#confirm-paper');await wait('#grade');
   await click('.explain-written');await wait('.tutor-answer .katex');
-  await click('.written-tutor [data-action=close]');await click('.work-actions .written-next');
+  await click('.written-tutor [data-action=close]');await click('.written-nav .written-next');
   await wait('#hand-in');
   await p.evaluate(()=>start([questions[0]],'单题'));
   await p.waitForFunction(()=>active.ids.length===1&&document.querySelector('#hand-in'));
@@ -66,7 +66,7 @@ const fs=require('node:fs');
   await p.evaluate(()=>release());assert(await p.isHidden('.written-next'));
   await p.evaluate(()=>start(questions,'考试',{exam:{start:Date.now(),deadline:Date.now()+60000,marks:[10,10,10]}}));
   await wait('.exam-bar');assert.equal(await p.locator('.explain-written').count(),0);
-  await click('.work-actions .written-next');await p.waitForFunction(()=>active.index===1);
+  await click('.written-nav .written-next');await p.waitForFunction(()=>active.index===1);
   assert.deepEqual(errors,[]);console.log('PASS',width);await p.close();
  }
  }finally{await b.close();}

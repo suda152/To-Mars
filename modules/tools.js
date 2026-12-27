@@ -10,9 +10,12 @@ const Explore=(()=>{
   const glyph=id=>`<svg class="icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[id]}"/></svg>`;
   const toolButton=(id,label,extra='')=>`<button type="button" data-tool="${id}" class="symbol" aria-label="${label}" title="${label}" ${extra}>${glyph(id)}</button>`;
   const button=()=>toolButton('menu','探索工具','aria-haspopup="dialog"');
-  const pen=()=>`<span class="focus-meta">${esc(byId.get(active.ids[active.index]).type)}${button()}${toolButton('exit','退出沉浸模式')}</span>${toolButton('pen','批注','aria-pressed="false"')}`;
+  const focusTools=(label='')=>`<span class="focus-meta">${esc(label)}${button()}${toolButton('exit','退出沉浸模式')}</span>`;
+  const pen=()=>focusTools(byId.get(active.ids[active.index]).type)+toolButton('pen','批注','aria-pressed="false"');
   const focused=()=>document.body.classList.contains('focus-play');
+  let writtenSession,autoFocused=false;
   function focus(value){
+    autoFocused=false;
     document.body.classList.toggle('focus-play',value);
   }
   function menu(){
@@ -55,7 +58,14 @@ const Explore=(()=>{
     control.title='退出批注并清除';
     toast('黑笔已开启，再点一次清除批注');
     let stroke;
+    const rejectPalm=InkFeel.guard();
     layer.onpointerdown=e=>{
+      if(rejectPalm(e))return;
+      if(stroke?.touch&&e.pointerType==='pen'){
+        stroke.writer.finish(true);
+        stroke.lines.forEach(node=>node.remove());
+        stroke=null;
+      }
       if(e.button!==0||stroke)return;
       e.preventDefault();
       layer.setPointerCapture(e.pointerId);
@@ -65,22 +75,32 @@ const Explore=(()=>{
         layer.appendChild(line);
         return line;
       });
-      stroke={id:e.pointerId,writer:InkCurve.writer(lines,[],layer.getBoundingClientRect())};
+      stroke={id:e.pointerId,touch:e.pointerType==='touch',lines,writer:InkCurve.writer(lines,[],layer.getBoundingClientRect())};
       stroke.writer.draw(e);
     };
     layer.onpointermove=e=>{
+      if(e.pointerType==='pen')rejectPalm(e);
       if(!stroke||stroke.id!==e.pointerId)return;
       stroke.writer.draw(e);
     };
     layer.onpointerup=layer.onpointercancel=layer.onlostpointercapture=e=>{
       if(!stroke||stroke.id!==e.pointerId)return;
+      if(e.pointerType==='pen')rejectPalm(e);
       if(e.type==='pointerup')stroke.writer.draw(e);
       stroke.writer.finish();stroke=null;
     };
   }
-  function reset(){
+  function reset(q){
     clearPen();
-    if(page!=='play')focus(false);
+    if(page!=='play'){writtenSession=null;focus(false);return;}
+    if(!q)return;
+    // A manual exit lasts through the current stretch of written questions.
+    // Only undo automatic focus when returning to a choice question.
+    const session=q.kind?(active.writtenSeries||active.id):null;
+    if(session&&session!==writtenSession&&!focused()){
+      focus(true);autoFocused=true;
+    }else if(!session&&autoFocused)focus(false);
+    writtenSession=session;
   }
   function back(){
     if(closeNav())return true;
@@ -369,5 +389,5 @@ const Explore=(()=>{
   document.addEventListener('keydown',e=>{
     if(!$('dialog[open]')&&e.key==='Escape'&&back())e.preventDefault();
   });
-  return {button,pen,reset,back,theme,drawing:()=>!!ink};
+  return {button,focusTools,pen,reset,back,theme,drawing:()=>!!ink};
 })();

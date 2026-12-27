@@ -1,5 +1,6 @@
 const Written=(()=>{
   let showSheet=false,split=36,flushText;
+  const lastPart=new WeakMap();
   function flush(){
     InkPad.finish();
     flushText?.();
@@ -61,8 +62,8 @@ const Written=(()=>{
       }catch{box.textContent='无法读取历史原稿';}
     };
   }
-  function inputs(p,a){
-    return `<div class="pad"></div><details class="text-answer"><summary>文字作答</summary>
+  function textAnswer(a){
+    return `<details class="text-answer"><summary>${icon('notes',17)}文字作答${icon('down',14)}</summary>
       <label>文字或公式（选填）<textarea id="answer-text" rows="3">${esc(a.text)}</textarea></label><div class="math-preview">${rich(a.text)}</div></details>`;
   }
   function setupStemWindow(layout,toggle){
@@ -88,20 +89,63 @@ const Written=(()=>{
       box.style.setProperty('--stem-y',fraction(e.clientY-drag.y-area.top-50,area.height-rect.height-50));
     };
   }
-  function nextQuestion(run,q){
-    const index=run.ids.indexOf(q.id);
-    if(index>=0&&index+1<run.ids.length)return ()=>jump(index+1);
-    if(run.exam)return;
-    const pending=run.ids.findIndex(id=>id!==q.id&&!Assessment.submitted(run,id));
-    if(pending>=0)return ()=>jump(pending);
-    if(run.ids.length!==1)return;
-    const next=questions.slice(questions.indexOf(q)+1).find(item=>item.subject===q.subject&&item.kind);
-    if(next)return ()=>{
+  // Each single-question attempt keeps its own grading and paper. Only reuse
+  // attempts reached from this particular starting point, never an older retry.
+  function navigation(run,q){
+    const single=run.ids.length===1&&!run.exam;
+    const ids=single?q.subject.questions.filter(item=>item.kind).map(item=>item.id):run.ids;
+    const index=ids.indexOf(q.id),series=run.writtenSeries||run.id;
+    const attempts=new Map();
+    if(single)for(const r of course.rounds)for(const other of r.runs){
+      if((other.writtenSeries||other.id)===series)attempts.set(other.ids[0],other);
+    }
+    function move(i){
+      if(i<0||i>=ids.length||i===index||active!==run||run.exam?.sealing&&!run.exam.closed)return;
       flush();
-      start([next],next.subject.name+' · 第 '+next.no+' 题');
-    };
+      if(!single)return jump(i);
+      const saved=attempts.get(ids[i]);
+      if(saved)return go('play/'+saved.id,page==='play');
+      const item=byId.get(ids[i]);
+      start([item],item.subject.name+' · 第 '+item.no+' 题',{writtenSeries:series});
+    }
+    function picker(){
+      const grid=single?'<div class="sheet">'+ids.map((id,i)=>
+        sheetButton(attempts.get(id),id,i,byId.get(id).no,i===index)).join('')+'</div>':answerSheet();
+      let draft=-1;
+      const missing=ids.findIndex((id,i)=>{
+        if(i===index)return false;
+        const target=single?attempts.get(id):run;
+        if(!target)return true;
+        if(Assessment.submitted(target,id))return false;
+        if(!target.written?.[id]?.filled&&!target.picks?.[id])return true;
+        if(!run.exam&&draft<0)draft=i;
+        return false;
+      });
+      const number=i=>single?byId.get(ids[i]).no:i+1;
+      const resume=missing<0?draft:missing;
+      openPanel(single?'同组大题':'答题卡',`<div class="written-sheet">
+        <p class="muted">${single?esc(q.subject.name):esc(run.title)} · 共 ${ids.length} 题</p>
+        ${grid}
+        ${resume<0?'':`<button class="secondary" data-i="${resume}">${missing<0?'继续未交':'去未答'}的第 ${esc(number(resume))} 题${icon('arrow')}</button>`}</div>`);
+      const sheet=panel.querySelector('.written-sheet');
+      sheet.querySelector('.current')?.scrollIntoView({block:'nearest'});
+      sheet.onclick=e=>{
+        const button=e.target.closest('button[data-i]');
+        if(!button||!sheet.contains(button))return;
+        e.stopPropagation();panel.close();move(+button.dataset.i);
+      };
+    }
+    const number=single?'第 '+q.no+' 题':(index+1)+' / '+ids.length;
+    return {number,picker,prev:index>0?()=>move(index-1):null,next:index+1<ids.length?()=>move(index+1):null};
   }
-  async function playWritten(q,tab=0){
+  function questionBar({number,prev,next}){
+    return `<div class="written-nav" role="group" aria-label="切换题目">
+      <button class="written-prev" aria-label="上一题" title="上一题" ${prev?'':'disabled'}>${icon('left',20)}</button>
+      <button class="question-number" aria-haspopup="dialog" aria-label="${esc(number)}，选择题号" title="选择题号">${esc(number)}${icon('down',14)}</button>
+      <button aria-label="下一题" title="下一题" ${next?'class="written-next"':'disabled'}>${icon('right',20)}</button>
+    </div>`;
+  }
+  async function playWritten(q,tab){
     flush();
     const run=active,r=round,index=run.index,parts=Manuscripts.parts(run,q);
     main.innerHTML=pageHead(run.title)+`<div class="quiz written"><section class="work box">正在读取原稿…</section></div>`;
@@ -109,19 +153,22 @@ const Written=(()=>{
     let doc;
     try{doc=await Manuscripts.read(run,q);}
     catch{
-      if(live()){root.innerHTML='读取失败，未覆盖原稿。<button>重试</button>';root.querySelector('button').onclick=()=>playWritten(q,tab);}
+      if(live()){
+        root.innerHTML=`读取失败，未覆盖原稿。<button>重试</button>${Explore.focusTools()}`;
+        root.querySelector('button').onclick=()=>playWritten(q,tab);
+      }
       return;
     }
     if(!live()||run.exam?.sealing&&!run.exam.closed)return;
+    tab??=lastPart.get(doc)??0;
+    lastPart.set(doc,tab);
     const p=parts[tab],a=doc.parts[tab],locked=!!doc.submitted;
     if(locked&&Exams.live())return Exams.finish();
-    const quiz=root.parentElement,next=nextQuestion(run,q);
-    quiz.classList.toggle('expanded',!showSheet);
+    const quiz=root.parentElement,nav=navigation(run,q);
     root.style.setProperty('--split',split+'%');
-    root.innerHTML=`<div class="meta"><b>${index+1} / ${run.ids.length}</b> ${q.type} · ${parts.reduce((s,p)=>s+p.points,0)} 分
-      <span class="focus-meta">${Explore.button()}<button data-tool="exit">退出沉浸</button></span>
-      <button id="sheet-toggle">答题卡</button>${star(q)}</div>
-      <div class="part-bar">${parts.map((part,i)=>`<button data-part="${i}" aria-pressed="${tab===i}">${esc(part.id)} · ${part.points} 分 <span> · ${Manuscripts.filled(doc.parts[i])?'已写':'未写'}</span></button>`).join('')}</div>
+    root.innerHTML=`<div class="meta">${questionBar(nav)}<span class="question-info">${esc(q.type)} · ${parts.reduce((s,p)=>s+p.points,0)} 分</span>
+      <div class="work-controls"><button id="sheet-toggle">答题卡</button>${star(q)}${Explore.focusTools()}</div></div>
+      <div class="part-bar">${parts.map((part,i)=>`<button data-part="${i}" aria-pressed="${tab===i}">${esc(part.id)}<span> · ${part.points} 分 · <span class="part-status"></span></span></button>`).join('')}</div>
       <details open class="stem"><summary>题干</summary><p>${rich(q.title)}</p>${BankFigures.html(q,true)}</details>
       <h3>${rich(p.prompt)}</h3>
       <div class="compare-tabs"><button>我的原稿</button><button>参考解答</button></div>
@@ -131,28 +178,48 @@ const Written=(()=>{
         <div class="work-right">${locked?reference(p,a)+rubric(p,a)+`
           <label>错因（可自填）<input id="reason" maxlength="80" list="reason-list" value="${esc(a.reason)}"></label>
           <datalist id="reason-list">${reasons.map(v=>`<option>${v}</option>`).join('')}</datalist>
-          <button id="ask-grade">AI 辅助批改</button>${suggestion(a)}`:inputs(p,a)}</div>
+          <button id="ask-grade">AI 辅助批改</button>${suggestion(a)}`:'<div class="pad"></div>'}</div>
       </div>
-      <div class="work-status"><button id="save-paper" role="status">${doc.revision?'已保存':'尚未作答'}</button>
-      <span role="alert"></span></div>
-      <div class="work-actions"><button data-action="prev" ${index===0?'disabled':''}>上一题</button>
-      ${next?'<button class="written-next">下一题</button>':''}
+      <div class="work-status" role="alert"><button id="save-paper" hidden>保存失败，重试</button><span></span></div>
+      ${locked?'':textAnswer(a)}
+      <div class="work-actions">
       ${Exams.live()?'':'<button class="explain-written">AI 解析</button>'}
       ${Exams.live()?'':locked?`<button id="grade" class="primary">${doc.earned==null?'确认评分':'更新评分 · '+doc.earned+' 分'}</button>`:'<button id="hand-in" class="primary">交卷</button>'}
       ${!Exams.live()&&count(run)===run.ids.length?'<button data-action="finish">查看结果</button>':''}</div>`;
-    const find=s=>root.querySelector(s),status=find('#save-paper'),note=find('[role=alert]');
+    const find=s=>root.querySelector(s),retry=find('#save-paper'),note=find('.work-status span');
     const layout=find('.work-split'),divider=find('.splitter');
-    if(next)find('.written-next').onclick=()=>{if(live())next();};
+    let serial=0,busy=false,saving;
+    async function navigate(action){
+      if(!live()||busy||main.inert)return;
+      flush();
+      let saved=true;
+      if(saving){
+        busy=true;root.inert=true;
+        saved=await saving;
+        busy=false;root.inert=false;
+      }
+      if(!live()||main.inert)return;
+      if(!saved||Manuscripts.failed.has(doc.key))return toast('原稿保存失败，请重试后再切题');
+      action();
+    }
+    const next=nav.next&&(()=>navigate(nav.next));
+    if(nav.prev)find('.written-prev').onclick=()=>navigate(nav.prev);
+    if(next)find('.written-next').onclick=next;
+    find('.question-number').onclick=()=>navigate(nav.picker);
     if(!Exams.live())find('.explain-written').onclick=()=>WrittenTutor.open(run,q,p,next);
     if(!locked){
       const stem=find('.stem'),summary=stem.querySelector('summary');
       find('.work-left').append(stem);stem.append(find('h3'));find('.compare-tabs').remove();
       const toggle=document.createElement('button');toggle.id='toggle-stem';
-      summary.hidden=true;find('.meta').insertBefore(toggle,find('#sheet-toggle'));
-      const update=()=>{layout.classList.toggle('hide-stem',!stem.open);toggle.textContent=stem.open?'收起题干':'展开题干';toggle.setAttribute('aria-expanded',stem.open);};
+      summary.hidden=true;find('.work-controls').prepend(toggle);
+      const update=()=>{
+        layout.classList.toggle('hide-stem',!stem.open);
+        toggle.innerHTML=`<span>${stem.open?'收起':'展开'}</span>题干`;
+        toggle.setAttribute('aria-label',toggle.textContent);
+        toggle.setAttribute('aria-expanded',stem.open);
+      };
       toggle.onclick=()=>{stem.open=!stem.open;update();};update();
       setupStemWindow(layout,toggle);
-      if(parts.length===1)find('.part-bar').hidden=true;
     }
     else{
       compare(run,q,p,root);
@@ -167,41 +234,64 @@ const Written=(()=>{
     };
     function toggle(){
       quiz.querySelector('.flight')?.remove();
-      quiz.classList.toggle('expanded',!showSheet);
-      if(showSheet){quiz.insertAdjacentHTML('beforeend',flightCard());syncAnswerSheet();}
+      const visible=showSheet&&run.ids.length>1;
+      quiz.classList.toggle('expanded',!visible);
+      if(visible){quiz.insertAdjacentHTML('beforeend',flightCard());syncAnswerSheet();}
+      find('#sheet-toggle').hidden=run.ids.length===1;
       find('#sheet-toggle').textContent=showSheet?'收起答题卡':'答题卡';
     }
     toggle();find('#sheet-toggle').onclick=()=>{showSheet=!showSheet;toggle();};
-    root.querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{InkPad.finish();playWritten(q,+b.dataset.part);});
-    let serial=0,busy=false;
-    async function persist(){
+    quiz.onclick=e=>{
+      const button=e.target.closest('.flight [data-action=jump]');
+      if(!button)return;
+      e.stopPropagation();navigate(()=>jump(+button.dataset.i));
+    };
+    const bar=find('.part-bar');
+    bar.hidden=parts.length===1;
+    const buttons=bar.querySelectorAll('[data-part]'),selected=buttons[tab];
+    function describePart(i){
+      const b=buttons[i],filled=Manuscripts.filled(doc.parts[i]);
+      if(b.title&&b.classList.contains('filled')===filled)return;
+      b.classList.toggle('filled',filled);
+      b.querySelector('.part-status').textContent=filled?'已写':'未写';
+      b.title=b.textContent;b.setAttribute('aria-label',b.title);
+    }
+    buttons.forEach((b,i)=>{
+      describePart(i);
+      if(b!==selected)b.onclick=()=>navigate(()=>playWritten(q,i));
+    });
+    if(tab)requestAnimationFrame(()=>{
+      bar.scrollLeft=selected.offsetLeft-(bar.clientWidth-selected.offsetWidth)/2;
+    });
+    function persist(){
+      return saving=writePaper();
+    }
+    async function writePaper(){
       const ticket=++serial;
-      status.textContent='保存中…';
-      find('[aria-pressed=true][data-part] span').textContent=Manuscripts.filled(a)?' · 已写':' · 未写';
+      retry.disabled=true;
+      describePart(tab);
       try{
         await Manuscripts.write(r,run,q,doc);
         if(ticket===serial){
-          status.textContent='已保存';
+          retry.hidden=true;
           if(live()&&showSheet&&Exams.live())toggle();
         }
         return true;
       }catch{
-        if(ticket===serial)status.textContent='保存失败，重试';
+        if(ticket===serial)retry.hidden=false;
         return false;
-      }
+      }finally{if(ticket===serial){saving=null;retry.disabled=false;}}
     }
-    status.onclick=()=>{if(Manuscripts.failed.has(doc.key))persist();};
-    if(Manuscripts.failed.has(doc.key))status.textContent='保存失败，重试';
+    retry.hidden=!Manuscripts.failed.has(doc.key);
+    retry.onclick=persist;
     if(!locked){
       let timer;
       function changed(){
-        status.textContent='保存中…';
         clearTimeout(timer);
         flushText=()=>{clearTimeout(timer);flushText=null;persist();};
         timer=setTimeout(flushText,180);
       }
       InkPad.mount(find('.pad'),a,persist);
-      find('.work-right').prepend(find('.text-answer'));
       find('#answer-text').oninput=e=>{a.text=e.target.value;find('.math-preview').innerHTML=rich(a.text);changed();};
       if(Exams.live())return Exams.decorate();
       find('#hand-in').onclick=()=>{
@@ -258,7 +348,7 @@ const Written=(()=>{
           ${points<p.points?`<button data-repeat="${i}">单练第 ${esc(p.id)} 问</button>`:''}</section>`;
       }).join('')+`<button data-action="jump" data-i="${run.ids.indexOf(q.id)}">${doc.earned==null?'继续评分':'查看原稿与改分'}</button><button class="repeat-all">重练整题</button>`;
     root.querySelector('.repeat-all').onclick=()=>start([q],q.type+' · 重练');
-    const next=nextQuestion(run,q);
+    const {next}=navigation(run,q);
     if(next&&run.ids.length===1){
       const button=document.createElement('button');
       button.className='written-next';
