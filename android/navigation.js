@@ -20,7 +20,7 @@ function createTabletNavigation(main){
     if(oldScreen)oldScreen.remove();
     oldScreen=entering=outgoing=null;
   }
-  function begin(page,sections){
+  function begin(page,sections,turningQuestion=false){
     clearPages();
     const prev=current;
     const entry=history.state;
@@ -35,7 +35,7 @@ function createTabletNavigation(main){
     positions.set(prev.index,previousScroll);
     if(!entry)positions.delete(current.index);
     if(positions.size>100)positions.delete(positions.keys().next().value);
-    if(!canAnimate())return;
+    if(turningQuestion||!canAnimate())return;
     if(root && (prev.root || prev.section!==section)){
       transition='section';
       return;

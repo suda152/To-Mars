@@ -1,6 +1,6 @@
 :root{
   color-scheme:light;
-  --panel-radius:26px;--choice-radius:18px;
+  --panel-radius:26px;--choice-radius:18px;--answer-control-radius:16px;
   --disc-a:#aebff0;--disc-b:#9fd8cc;--disc-c:#f3be97;
   --bg:#e5e5dc;--paper:#f0efe6;--hover:#e1e7e6;--soft:#e2e4dd;
   --text:#203448;--muted:#52616b;--line:#cbd0c9;--edge:#9caeb3;
@@ -122,7 +122,10 @@ a.row:hover,.row:has(.flexText:hover){background:var(--hover)}
 .summary p{margin-top:8px}
 .summary .sheet{max-width:464px;margin-inline:auto;justify-content:center}
 .summary .actions{justify-content:center;margin-top:32px}
-.quiz{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:24px;align-items:start}
+.quiz{
+  --panel-radius:30px;--choice-radius:22px;
+  display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:24px;align-items:start
+}
 .paper{padding:24px 32px 30px}
 .meta{gap:12px;color:var(--muted);font-size:.875rem}
 .meta b{color:var(--accent);font-size:1rem}
@@ -171,7 +174,7 @@ a.row:hover,.row:has(.flexText:hover){background:var(--hover)}
 .stop:focus-visible{outline-offset:-4px}
 .numbers{padding:14px}
 .numbers .sheet{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px;margin:12px 0;max-height:clamp(112px,100vh - 390px,336px);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
-.numbers .sheet button{width:100%;height:48px;margin:0;border-radius:12px;font-variant-numeric:tabular-nums}
+.numbers .sheet button{width:100%;height:48px;margin:0;border-radius:var(--answer-control-radius);font-variant-numeric:tabular-nums}
 .numbers .secondary{width:100%;margin-top:10px}
 .sheet-hint:not([hidden]){display:block;margin-top:6px;color:var(--muted)}
 @media(min-width:961px){

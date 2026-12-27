@@ -275,7 +275,48 @@ function card(title,i,qs){
     <div class="ratio">已练 ${done} / ${qs.length} 题 ${progress(done,qs.length)}</div></div></a>
     <button class="symbol shuffle-set" data-action="shuffle-set" data-i="${i}" aria-label="${esc(title)}随机练习" title="随机练习">${icon('shuffle',20)}</button></div>`;
 }
+// These two compact panels share the dialog's focus handling and Android back action.
+let panelAnchor;
+function clearAnchor(){
+  if(!panelAnchor)return;
+  panelAnchor.setAttribute('aria-expanded','false');
+  panelAnchor=null;
+  panel.classList.remove('anchored');
+  for(const name of ['left','top','max-height','transform-origin'])panel.style.removeProperty(name);
+}
+function positionPanel(){
+  if(!panelAnchor||!panel.open)return;
+  const box=panelAnchor.getBoundingClientRect();
+  if(!box.width||box.bottom<0||box.top>innerHeight){panel.close();return;}
+  const gap=8,edge=10,cx=box.left+box.width/2,cy=box.top+box.height/2;
+  const below=innerHeight-box.bottom-gap-edge,above=box.top-gap-edge;
+  panel.style.removeProperty('max-height');
+  const up=below<panel.offsetHeight&&above>below;
+  panel.style.maxHeight=Math.max(0,up?above:below)+'px';
+  const x=Math.max(edge,Math.min(cx-panel.offsetWidth/2,innerWidth-edge-panel.offsetWidth));
+  const y=up?box.top-gap-panel.offsetHeight:box.bottom+gap;
+  panel.style.left=x+'px';
+  panel.style.top=y+'px';
+  panel.style.transformOrigin=(cx-x)+'px '+(cy-y)+'px';
+  const grid=panel.querySelector('.sheet'),current=grid?.querySelector('.current');
+  if(current)grid.scrollTop=current.offsetTop-(grid.clientHeight-current.offsetHeight)/2;
+}
+function openPopover(trigger,title,body){
+  openPanel(title,body);
+  panelAnchor=trigger;
+  trigger.setAttribute('aria-expanded','true');
+  panel.classList.add('anchored');
+  positionPanel();
+}
+window.addEventListener('resize',positionPanel);
+panel.addEventListener('close',()=>{if(!panel.open)clearAnchor();});
+panel.addEventListener('click',e=>{
+  if(!panelAnchor||e.target!==panel)return;
+  const r=panel.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close();
+});
 function openPanel(title,body,layout=''){
+  clearAnchor();
   Choices.close();
   panel.dataset.layout=layout;
   panel.classList.toggle('task-drawer',!!layout);
@@ -555,11 +596,11 @@ function animateQuestion(from){
   craft.firstElementChild.animate([{transform:`rotate(${(a-.5)*64}deg)`},{transform:`rotate(${(b-.5)*64}deg)`}],timing);
   main.querySelector('.paper').animate([{transform:`translateX(${a<b?100:-100}%)`,opacity:.64},{transform:'none',opacity:1}],{...timing,duration:245});
 }
-function play(){
+function play(from){
   const {index,ids,answers,picks} = active;
   const q=byId.get(ids[index]);
   Explore.reset(q);
-  if(q.kind){Written.play(q);return;}
+  if(q.kind){Written.play(q,undefined,from);return;}
   const submitted=answers[q.id], chosen=submitted||picks[q.id]||'', ok=submitted===q.answer;
   const view=optionView(active,q);
   const last=index===ids.length-1;
@@ -651,7 +692,7 @@ function jump(i){
   if(page==='play'&&from===i)return;
   active.index=i;save();
   if(page!=='play')go('play/'+active.id);
-  else {play();scrollToStart();animateQuestion(from);}
+  else {play(from);scrollToStart();animateQuestion(from);}
 }
 function scrollToStart(){
   if(navigation)navigation.scrollToStart();
@@ -668,7 +709,7 @@ function render(){
   if(exam&&(page!=='play'||arg!==exam.run.id)){location.replace('#play/'+exam.run.id);return;}
   active=Library.resolve(page,arg);
   if(Exams.guard(exam))return;
-  if(navigation)navigation.begin(page,Object.keys(nav));
+  if(navigation)navigation.begin(page,Object.keys(nav),page==='play'&&Written.sameSeries(active));
   main.classList.toggle('home-screen',page==='home');
   header();
   document.title='To Mars · '+(page==='home'?course.name:nav[page]?nav[page][0]:'练习');

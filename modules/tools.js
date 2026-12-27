@@ -9,7 +9,7 @@ const Explore=(()=>{
   };
   const glyph=id=>`<svg class="icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[id]}"/></svg>`;
   const toolButton=(id,label,extra='')=>`<button type="button" data-tool="${id}" class="symbol" aria-label="${label}" title="${label}" ${extra}>${glyph(id)}</button>`;
-  const button=()=>toolButton('menu','探索工具','aria-haspopup="dialog"');
+  const button=()=>toolButton('menu','探索工具','aria-haspopup="dialog" aria-controls="panel" aria-expanded="false"');
   const focusTools=(label='')=>`<span class="focus-meta">${esc(label)}${button()}${toolButton('exit','退出沉浸模式')}</span>`;
   const pen=()=>focusTools(byId.get(active.ids[active.index]).type)+toolButton('pen','批注','aria-pressed="false"');
   const focused=()=>document.body.classList.contains('focus-play');
@@ -18,15 +18,15 @@ const Explore=(()=>{
     autoFocused=false;
     document.body.classList.toggle('focus-play',value);
   }
-  function menu(){
+  function menu(trigger){
     const items=[
-      ['focus',focused()?'退出沉浸模式':'沉浸刷题模式',page==='play'?'隐藏导航和进度，只看题目':'直接进入沉浸练习'],
+      ['focus',focused()?'退出沉浸模式':'沉浸刷题模式',focused()?'恢复导航和练习进度':page==='play'?'隐藏导航和进度，只看题目':'直接进入沉浸练习'],
       ['calc','科学计算器','三角函数、对数与乘方'],
       ['ask','提问',page==='play'?'使用 API 或分享题图':'进入练习后可用'],
     ];
     if(page==='play'&&(Exams.live()||byId.get(active.ids[active.index])?.kind))items.pop();
     if(Exams.live()&&!active.exam.calculator)items.splice(1,1);
-    openPanel('探索工具',`<div class="tool-menu">${items.map(([id,label,note])=>
+    openPopover(trigger,'探索工具',`<div class="tool-menu">${items.map(([id,label,note])=>
       `<button data-tool="${id}" ${id==='ask'&&page!=='play'?'disabled':''}>${glyph(id)}<span><b>${label}</b><small>${note}</small></span>${icon('right')}</button>`).join('')}</div>`);
   }
 
@@ -370,7 +370,7 @@ const Explore=(()=>{
     const control=event.target.closest('[data-tool]');
     if(!control||control.disabled)return;
     const id=control.dataset.tool;
-    if(id==='menu')return menu();
+    if(id==='menu')return menu(control);
     if(id==='pen')return annotate(control);
     // Reuse the open modal for panels launched from this menu. Calling
     // close() first would queue a late close event on the screenshot preview.

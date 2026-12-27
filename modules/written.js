@@ -108,7 +108,7 @@ const Written=(()=>{
       const item=byId.get(ids[i]);
       start([item],item.subject.name+' · 第 '+item.no+' 题',{writtenSeries:series});
     }
-    function picker(){
+    function picker(trigger){
       const grid=single?'<div class="sheet">'+ids.map((id,i)=>
         sheetButton(attempts.get(id),id,i,byId.get(id).no,i===index)).join('')+'</div>':answerSheet();
       let draft=-1;
@@ -123,12 +123,11 @@ const Written=(()=>{
       });
       const number=i=>single?byId.get(ids[i]).no:i+1;
       const resume=missing<0?draft:missing;
-      openPanel(single?'同组大题':'答题卡',`<div class="written-sheet">
+      openPopover(trigger,single?'同组大题':'答题卡',`<div class="written-sheet">
         <p class="muted">${single?esc(q.subject.name):esc(run.title)} · 共 ${ids.length} 题</p>
         ${grid}
         ${resume<0?'':`<button class="secondary" data-i="${resume}">${missing<0?'继续未交':'去未答'}的第 ${esc(number(resume))} 题${icon('arrow')}</button>`}</div>`);
       const sheet=panel.querySelector('.written-sheet');
-      sheet.querySelector('.current')?.scrollIntoView({block:'nearest'});
       sheet.onclick=e=>{
         const button=e.target.closest('button[data-i]');
         if(!button||!sheet.contains(button))return;
@@ -136,35 +135,78 @@ const Written=(()=>{
       };
     }
     const number=single?'第 '+q.no+' 题':(index+1)+' / '+ids.length;
-    return {number,picker,prev:index>0?()=>move(index-1):null,next:index+1<ids.length?()=>move(index+1):null};
+    return {number,picker,series,index,prev:index>0?()=>move(index-1):null,next:index+1<ids.length?()=>move(index+1):null};
   }
   function questionBar({number,prev,next}){
     return `<div class="written-nav" role="group" aria-label="切换题目">
       <button class="written-prev" aria-label="上一题" title="上一题" ${prev?'':'disabled'}>${icon('left',20)}</button>
-      <button class="question-number" aria-haspopup="dialog" aria-label="${esc(number)}，选择题号" title="选择题号">${esc(number)}${icon('down',14)}</button>
+      <button class="question-number" aria-haspopup="dialog" aria-controls="panel" aria-expanded="false" aria-label="${esc(number)}，选择题号" title="选择题号"><span>${esc(number)}</span>${icon('down',14)}</button>
       <button aria-label="下一题" title="下一题" ${next?'class="written-next"':'disabled'}>${icon('right',20)}</button>
     </div>`;
   }
-  async function playWritten(q,tab){
+  // Single-question practice replaces the route but stays in the same series.
+  function sameSeries(run){
+    return !!run&&main.querySelector('.written .work')?.dataset.series===(run.writtenSeries||run.id);
+  }
+  function turn(root,direction,entering){
+    const surface=root.querySelector('.work-split'),label=root.querySelector('.question-number span');
+    if(!surface||!label)return;
+    const offset=direction*(entering?1:-1);
+    const timing=entering?{duration:180,easing:'cubic-bezier(.16,.76,.25,1)'}:
+      {duration:85,easing:'ease-in',fill:'forwards'};
+    function slide(node,distance){
+      const center={opacity:1,transform:'translateX(0)'};
+      const edge={opacity:0,transform:'translateX('+offset*distance+'px)'};
+      return node.animate(entering?[edge,center]:[center,edge],timing);
+    }
+    root.classList.add('turning');
+    const paper=slide(surface,Math.min(72,root.clientWidth*.12)),number=slide(label,14);
+    // A pen stroke must start against a stationary coordinate system.
+    const finish=()=>{paper.finish();number.finish();};
+    if(entering)root.addEventListener('pointerdown',finish,true);
+    return paper.finished.catch(()=>{}).then(()=>{
+      root.classList.remove('turning');
+      root.removeEventListener('pointerdown',finish,true);
+    });
+  }
+  async function playWritten(q,tab,from){
     flush();
     const run=active,r=round,index=run.index,parts=Manuscripts.parts(run,q);
-    main.innerHTML=pageHead(run.title)+`<div class="quiz written"><section class="work box">正在读取原稿…</section></div>`;
-    const root=main.querySelector('.work'),live=()=>main.contains(root)&&active===run&&index===run.index;
+    const nav=navigation(run,q),previous=sameSeries(run)?main.querySelector('.written .work'):null;
+    const origin=previous?Number(previous.dataset.position):from;
+    const direction=main.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches?
+      Math.sign(nav.index-(origin??nav.index)):0;
+    let root=previous;
+    function prepare(){
+      main.innerHTML=pageHead(run.title)+`<div class="quiz written"><section class="work box">正在读取原稿…</section></div>`;
+      root=main.querySelector('.work');
+      root.dataset.series=nav.series;
+      root.dataset.position=nav.index;
+    }
+    const leaving=direction&&previous?turn(previous,direction,false):null;
+    if(leaving)previous.inert=true;
+    else prepare();
+    const live=()=>main.contains(root)&&active===run&&index===run.index;
     let doc;
-    try{doc=await Manuscripts.read(run,q);}
+    try{
+      doc=await Manuscripts.read(run,q);
+      if(leaving)await leaving;
+    }
     catch{
       if(live()){
+        if(leaving)prepare();
         root.innerHTML=`读取失败，未覆盖原稿。<button>重试</button>${Explore.focusTools()}`;
         root.querySelector('button').onclick=()=>playWritten(q,tab);
       }
       return;
     }
     if(!live()||run.exam?.sealing&&!run.exam.closed)return;
+    if(leaving)prepare();
     tab??=lastPart.get(doc)??0;
     lastPart.set(doc,tab);
     const p=parts[tab],a=doc.parts[tab],locked=!!doc.submitted;
     if(locked&&Exams.live())return Exams.finish();
-    const quiz=root.parentElement,nav=navigation(run,q);
+    const quiz=root.parentElement;
     root.style.setProperty('--split',split+'%');
     root.innerHTML=`<div class="meta">${questionBar(nav)}<span class="question-info">${esc(q.type)} · ${parts.reduce((s,p)=>s+p.points,0)} 分</span>
       <div class="work-controls"><button id="sheet-toggle">答题卡</button>${star(q)}${Explore.focusTools()}</div></div>
@@ -188,6 +230,7 @@ const Written=(()=>{
       ${!Exams.live()&&count(run)===run.ids.length?'<button data-action="finish">查看结果</button>':''}</div>`;
     const find=s=>root.querySelector(s),retry=find('#save-paper'),note=find('.work-status span');
     const layout=find('.work-split'),divider=find('.splitter');
+    if(direction)turn(root,direction,true);
     let serial=0,busy=false,saving;
     async function navigate(action){
       if(!live()||busy||main.inert)return;
@@ -205,7 +248,8 @@ const Written=(()=>{
     const next=nav.next&&(()=>navigate(nav.next));
     if(nav.prev)find('.written-prev').onclick=()=>navigate(nav.prev);
     if(next)find('.written-next').onclick=next;
-    find('.question-number').onclick=()=>navigate(nav.picker);
+    const numberButton=find('.question-number');
+    numberButton.onclick=()=>navigate(()=>nav.picker(numberButton));
     if(!Exams.live())find('.explain-written').onclick=()=>WrittenTutor.open(run,q,p,next);
     if(!locked){
       const stem=find('.stem'),summary=stem.querySelector('summary');
@@ -363,5 +407,5 @@ const Written=(()=>{
       start([q],'单练第 '+part+' 问',{part,sourceRun:run.id});
     });
   }
-  return {flush,play:playWritten,lock,report,original,reference,reasons};
+  return {flush,play:playWritten,sameSeries,lock,report,original,reference,reasons};
 })();

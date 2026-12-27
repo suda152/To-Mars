@@ -1,13 +1,26 @@
 /* Explore menu, distraction-free practice and temporary annotation */
-.tool-menu button{display:flex;width:100%;text-align:left;gap:17px;padding:17px 9px}
-.tool-menu button+button{border-top:1px solid var(--line)}
+#panel.anchored{
+ position:fixed;inset:auto;margin:0;width:322px;max-width:calc(100vw - 20px);padding:10px;
+ border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 30px #06192823;
+ overflow:auto;scrollbar-width:thin
+}
+#panel.anchored::backdrop{background:#0d20300a}
+#panel.anchored .modalHead{flex:none;margin:0 0 4px;padding-left:9px}
+#panel.anchored .modalHead h2{font-family:inherit;font-size:1rem;font-weight:700;letter-spacing:0;-webkit-text-stroke:0}
+#panel.anchored .modalHead .symbol{width:36px;height:36px;min-height:36px;min-width:36px}
+[data-tool=menu][aria-expanded=true]{background:var(--tint);color:var(--accent)}
+@media(prefers-reduced-motion:no-preference){
+ #panel.anchored[open]{animation:pop-from-control .19s cubic-bezier(.18,.84,.3,1) both}
+}
+@keyframes pop-from-control{from{opacity:0;transform:scale(.36)}to{opacity:1;transform:none}}
+.tool-menu button{display:flex;width:100%;text-align:left;gap:12px;padding:11px 9px;border-radius:12px}
 .tool-menu button:hover:enabled{background:var(--soft)}
 .tool-menu button:disabled{opacity:.52}
 .tool-menu button>.icon:first-child{color:var(--accent)}
 .tool-menu span{flex:1}
 .tool-menu b,.tool-menu small{display:block}
-.tool-menu b{font-size:1.04rem;letter-spacing:.04em}
-.tool-menu small{margin-top:2px}
+.tool-menu b{font-size:.94rem}
+.tool-menu small{font-size:.8rem}
 .meta [data-tool="pen"]{margin-left:auto}
 .meta [data-tool="pen"]+.fav{margin-left:0}
 .meta [data-tool="pen"][aria-pressed="true"]{background:var(--disc-a);color:#14223a}
