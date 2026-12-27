@@ -2,6 +2,8 @@
 
 ## 当前状态
 
+- 2026-12-27 已发布安卓 1.6.1（22）及 [PWA 6](https://to-mars-practice.pages.dev/)，基线 5d39e48b19b82a77cdea02e3968ce29fecb53ae6。含分问辅导、单题续练与笔迹优化。生产 98adbc6a-d78f-48fa-8f5b-9c05ffd4e182，回滚点 1d262cf0-8603-4b70-8893-c48b2873a423。dist/To-Mars-Pages-1.6.1-pwa6-20261227-080711.zip，SHA-256 7a8921dd7f4260d68c0807ca77eb752e3d7682ceed449874d60ae0be608f53e8。按分工发布会话未执行测试。
+
 - 主会话独立更新答题纸、题图标记和选择题批注，见 modules/ink-curve.js。新自由笔迹使用合并采样、小数坐标、曲线和分段实时绘制，旧笔迹维持原样。21 组回归分批通过，含 tests/ink-curve.cjs 及修正水平笔画检测后复测的 recovery。半径 100 CSS 像素、12 段合成圆最大径向偏差由 3.64～4.15 降至 0.30～0.31 像素。已更新离线网页和安卓网页，未测真机延迟、触笔或手感，未打包发布。
 
 - 主会话独立完成大题分小问 AI 解析、思路提示和单题续练，见 modules/written-tutor.js、modules/written.js。20 组回归分批通过，tests/written-tutor.cjs 覆盖 320、390、1024 宽度、题图、发送范围、草稿、取消和考试限制。tests/choice-settings.cjs 在本测试中补入合成多选题后复测通过。已刷新离线网页及安卓网页，使用模拟 API，未测真实模型或真机，未打包发布。
