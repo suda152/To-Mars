@@ -11,7 +11,7 @@ try {
         $env:PLAYWRIGHT_BROWSERS_PATH = (Resolve-Path tmp/ipad-engines).Path
     }
     $steps = @('build.cjs')
-    if (!$SkipTests) { $steps += @('test.cjs','test.cjs --chrome','update-test.cjs') }
+    if (!$SkipTests) { $steps += @('test.cjs','test.cjs --chrome','ink-test.cjs','ink-test.cjs --chrome','update-test.cjs') }
     foreach ($step in $steps) {
         $params = ("ipad/pwa/" + $step).Split(' ')
         node @params

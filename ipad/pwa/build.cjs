@@ -16,6 +16,7 @@ try {
     '-o',path.join(stage,'source.tar'),baseline,'assets','modules','android/tablet.css',
     'android/navigation.js','build-offline.cjs','style.css','index.html','app.js','particles.js'],{cwd:root});
   execFileSync('tar',['-xf','source.tar'],{cwd:stage});
+  require('./ink-build.cjs')(stage,read);
   execFileSync(process.execPath,['build-offline.cjs','--android'],{cwd:stage});
   let html = fs.readFileSync(path.join(stage,'android/build/assets/index.html'),'utf8');
   function change(from,to) {

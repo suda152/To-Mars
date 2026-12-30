@@ -67,8 +67,7 @@ const sample=execFileSync('git',['-c','safe.directory='+root.replaceAll('\\','/'
     await p.waitForSelector('.ink-page');
     await tap('.text-answer summary');
     assert.equal(await p.inputValue('#answer-text'),'离线手稿');
-    await tap('header [data-tool=menu]');
-    await tap('[data-tool=focus]');
+    assert(await p.locator('body.focus-play').count());
     await tap('.stem-bar button');
     assert(await p.isHidden('.work-left'));
     await tap('#toggle-stem');

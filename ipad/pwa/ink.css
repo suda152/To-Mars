@@ -1,0 +1,6 @@
+
+.ink-sheet{position:relative;background:var(--paper);contain:paint}
+.ink-history{pointer-events:none;position:absolute;inset:0;width:100%;height:100%}
+.ink-stack .ink-sheet>svg.ink-page{position:relative;background:transparent}
+.ink-live{isolation:isolate;contain:paint}
+.inking .work :is(.ink-tools,.part-bar) :is(button,.icon){transition:none;animation-play-state:paused}

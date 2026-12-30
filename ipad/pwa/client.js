@@ -16,7 +16,8 @@
     get('pwa-notes').textContent=info ? 'To Mars '+info.version+' · PWA '+info.build+'　'+info.notes : '';
     get('install-help').hidden=!!navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   }
-  new MutationObserver(render).observe(panel,{childList:true});
+  const scheduleRender=()=>InkPriority.later(render);
+  new MutationObserver(scheduleRender).observe(panel,{childList:true});
   function ask(worker,action) {
     return new Promise((resolve,reject)=>{
       const channel=new MessageChannel();
@@ -130,5 +131,5 @@
     const result=await ask(pending,'apply').catch(()=>'请关闭全部窗口后重新打开。');
     if (result!=='ok') {applying=false;message=result;render();}
   });
-  prepare();
+  InkPriority.later(prepare);
 })();
