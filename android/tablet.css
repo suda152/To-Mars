@@ -8,10 +8,8 @@ header{flex:none}
 .page-screen.leaving.on-top{z-index:2}
 .wrap{width:93%;max-width:1160px}
 .top{height:68px;gap:12px}
-.search{width:204px}
-.symbol,.search,.tabs button,.primary,.secondary,.back,.brand{min-height:48px;min-width:48px}
+.symbol,.tabs button,.primary,.secondary,.back,.brand{min-height:48px;min-width:48px}
 .tools{gap:10px}
-.search span{display:inline}
 .tabs{gap:8px}
 .tabs button{padding-inline:16px}
 .sheet{gap:8px}
@@ -51,7 +49,6 @@ dialog{max-height:88vh;max-height:88dvh}
   .quiz{grid-template-columns:minmax(0,1fr)}
   aside.flight.box{position:static;max-height:none}
   h1{font-size:1.875rem}
-  .search{background:var(--bg);border:0;justify-content:flex-start;gap:9px;padding:0 14px}
 }
 @media(max-width:840px),(max-height:480px){
   .top{flex-wrap:nowrap}
@@ -61,8 +58,6 @@ dialog{max-height:88vh;max-height:88dvh}
 }
 @media(max-width:640px){
   .catalog{grid-template-columns:minmax(0,1fr)}
-  .search{width:48px;border:0;padding:0;background:transparent;justify-content:center}
-  .search span{display:none}
   .tabs button{padding-inline:8px}
   .chapter{padding:14px 16px}
   .paper{padding:14px}

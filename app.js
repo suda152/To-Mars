@@ -65,6 +65,17 @@ const paths = {
   award:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM8 12l3 3 5-6',
   calendar:'M3 5h18v16H3ZM8 3v4m8-4v4M3 10h18M8 14h1m5 0h1m-7 3h1',
   pen:'m15 5 4 4m-15 7L17 3q1-1 2 0l2 2q1 1 0 2L8 20l-6 2Z M14 21h8',
+  ball:'M6 15 17.5 3.5a2.12 2.12 0 0 1 3 3L9 18l-5 2 2-5Zm0 0 3 3M4 20l-1 1M10 7l4-4 2 2',
+  fountain:'m3 21 3-12 8-3 4 4-3 8-12 3Zm0 0 7-7m2.5-1a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0ZM13 5l3-3 6 6-3 3Z',
+  pencil:'m3 21 1.5-6.5L16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9.5 19.5 3 21Zm1.5-6.5 5 5M14 5l5 5M7 17l9.5-9.5',
+  eraser:'m3 14 10-10a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-9 9H7l-4-4a2 2 0 0 1 0-3Zm5-5 8 8M12 21h9',
+  shapes:'m12 2 5 8H7l5-8ZM3 14h7v7H3Zm18.5 3.5a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
+  move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',
+  line:'M4 20 20 4',diagonalArrow:'M4 20 20 4M8 4h12v12',
+  circle:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z',
+  ellipse:'M22 12a10 6.5 0 1 1-20 0 10 6.5 0 1 1 20 0Z',
+  rect:'M3 5h18v14H3Z',triangle:'M12 3 22 20H2Z',
+  more:'M5 12a.7.7 0 1 1-1.4 0 .7.7 0 1 1 1.4 0Zm7.7 0a.7.7 0 1 1-1.4 0 .7.7 0 1 1 1.4 0Zm7.7 0a.7.7 0 1 1-1.4 0 .7.7 0 1 1 1.4 0Z',
   notes:'M6 3h14v18H4V3Zm3 0v18m3-13h5m-5 4h4',
   target:'M20.5 9A9 9 0 1 1 15 3.5M17 12a5 5 0 1 1-5-5m0 5 5-5V4l3-2v3h3l-3 3h-4',
   flame:'M12 2c.5 5-6 6-6 12q-1-1-1-4C-1 26 24 26 20 11q-.5 3-2 3 1-7-6-12Zm0 11q-6 7 0 8 6-1 0-8Z',
@@ -151,8 +162,7 @@ function header(){
     $('.top').innerHTML = `<button id="nav-toggle" class="symbol" aria-controls="sections"></button>
     <nav id="sections" aria-label="主要功能">${Object.entries(nav).map(([id,[title,glyph]],i)=>`<a style="--i:${i}" href="#${id}">${icon(glyph,22)}${title}</a>`).join('')}</nav>
     <a class="brand" href="#home" title="返回主页"><img src="./assets/orbit.svg" alt=""><span>To Mars</span></a>
-    <div class="tools"><button data-action="search" class="search" aria-label="搜索题目、知识点">${icon('search')}<span>搜索题目、知识点</span><kbd>/</kbd></button>
-    ${Explore.button()}<button id="settings" class="symbol" data-action="settings" aria-label="设置" title="设置">${icon('settings',22)}</button></div>`;
+    <div class="tools">${Explore.button()}<button id="settings" class="symbol" data-action="settings" aria-label="设置" title="设置">${icon('settings',22)}</button></div>`;
     toggleNav(false);
   }
   const section=navigation ? navigation.section : nav[page]?page:'home';
@@ -383,17 +393,6 @@ function listRows(qs,withWrong=false){
     </button><button class="symbol" data-action="shuffle-related" data-i="${questions.indexOf(q)}" title="同知识点随机练习" aria-label="${esc(q.section)}第 ${q.no} 题同知识点随机练习">${icon('shuffle',20)}</button>${star(q)}</div>${withWrong?`<div class="wrong-tools"><span>共答 ${h.total} 次 · 错 ${h.errors} 次${h.pending?" · 待评 "+h.pending+" 次":""}${h.reason?' · '+esc(h.reason):''}</span>
       <button data-action="reason" data-i="${index}">${icon("pen",15)}错因</button>${h.marked?`<button data-action="restore-wrong" data-i="${index}">恢复错题</button>`:`<button data-action="known" data-i="${index}">${icon("check",17)}已会</button>`}</div>`:''}`;
   }).join('');
-}
-function searchPanel(){
-  if(Exams.live())return;
-  openPanel('搜索题库',`<input type="search" id="query" placeholder="输入题目、知识点或原题号，如 2-7" aria-label="搜索题库" autofocus><div id="results"></div>`);
-  const input = $('#query');
-  input.oninput=()=>{
-    const query=input.value.trim().toLowerCase();
-    const filtered=questions.filter(q=>/^\d+-\d+$/.test(query)?q.id===query:[q.subject.name,q.topic,q.section,q.type,q.title,'第'+q.no+'题',...(q.options||q.parts.map(p=>p.prompt))].join(' ').toLowerCase().includes(query));
-    $('#results').innerHTML=`<p>共 ${filtered.length} 道题</p>${filtered.length?listRows(filtered):'换个关键词试试'}`;
-  };
-  input.oninput(); input.focus();
 }
 const back = `<a class="back" href="#home">${icon('left',16)}主页</a>`;
 function pageHead(title,action=''){
@@ -791,7 +790,6 @@ document.addEventListener('click',e=>{
   const i=+b.dataset.i;
   switch(b.dataset.action){
     case 'settings': openSettings();break;
-    case 'search': searchPanel();break;
     case 'close': b.closest('dialog').close();break;
     case 'theme':
       Explore.theme(b,()=>{
@@ -867,8 +865,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
   if($('dialog[open]')||e.target.closest('input,textarea,select,[contenteditable]')||e.ctrlKey||e.altKey||e.metaKey)return;
-  if(e.key==='/'&&!Exams.live()){e.preventDefault();searchPanel();}
-  else if(page==='play'&&['ArrowLeft','ArrowRight'].includes(e.key)){
+  if(page==='play'&&['ArrowLeft','ArrowRight'].includes(e.key)){
     e.preventDefault();
     const next=e.key==='ArrowRight';
     if(byId.get(active.ids[active.index]).kind){

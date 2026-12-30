@@ -66,6 +66,32 @@ const Written=(()=>{
     return `<details class="text-answer"><summary>${icon('notes',17)}文字作答${icon('down',14)}</summary>
       <label>文字或公式（选填）<textarea id="answer-text" rows="3">${esc(a.text)}</textarea></label><div class="math-preview">${rich(a.text)}</div></details>`;
   }
+  const fontSizes=[{label:'小',scale:.875},{label:'标准',scale:1},{label:'大',scale:1.2},{label:'特大',scale:1.4}];
+  function setupFontSize(root){
+    const trigger=root.querySelector('.written-size');
+    let current=fontSizes.find(size=>size.scale===profile.writtenFontScale)||fontSizes[1];
+    function apply(){
+      root.style.setProperty('--reading-scale',current.scale);
+      trigger.title='字体大小 · '+current.label;
+    }
+    apply();
+    trigger.onclick=()=>{
+      openPopover(trigger,'字体大小',`<div class="written-sizes" role="group" aria-label="字体大小">
+        ${fontSizes.map(size=>`<button aria-pressed="${size===current}" style="font-size:${size.scale}em">${size.label}</button>`).join('')}
+      </div>`);
+      panel.querySelectorAll('.written-sizes button').forEach((button,i)=>{
+        button.onclick=()=>{
+          if(current!==fontSizes[i]){
+            current=fontSizes[i];
+            apply();
+            profile.writtenFontScale=current.scale;
+            save();
+          }
+          panel.close();
+        };
+      });
+    };
+  }
   function setupStemWindow(layout,toggle){
     const box=layout.querySelector('.work-left');
     layout.classList.toggle('floating',profile.floatingStem===true);
@@ -209,10 +235,11 @@ const Written=(()=>{
     const quiz=root.parentElement;
     root.style.setProperty('--split',split+'%');
     root.innerHTML=`<div class="meta">${questionBar(nav)}<span class="question-info">${esc(q.type)} · ${parts.reduce((s,p)=>s+p.points,0)} 分</span>
-      <div class="work-controls"><button id="sheet-toggle">答题卡</button>${star(q)}${Explore.focusTools()}</div></div>
+      <div class="work-controls"><button class="symbol written-size" aria-label="字体大小" aria-haspopup="dialog" aria-controls="panel" aria-expanded="false">Aa</button>
+        <button id="sheet-toggle">答题卡</button>${star(q)}${Explore.focusTools()}</div></div>
       <div class="part-bar">${parts.map((part,i)=>`<button data-part="${i}" aria-pressed="${tab===i}">${esc(part.id)}<span> · ${part.points} 分 · <span class="part-status"></span></span></button>`).join('')}</div>
       <details open class="stem"><summary>题干</summary><p>${rich(q.title)}</p>${BankFigures.html(q,true)}</details>
-      <h3>${rich(p.prompt)}</h3>
+      <h3 class="part-prompt">${rich(p.prompt)}</h3>
       <div class="compare-tabs"><button>我的原稿</button><button>参考解答</button></div>
       <div class="work-split ${locked?'marked':''}">
         <div class="work-left">${locked?original(a)+'<div class="past"></div>':''}</div>
@@ -250,10 +277,11 @@ const Written=(()=>{
     if(next)find('.written-next').onclick=next;
     const numberButton=find('.question-number');
     numberButton.onclick=()=>navigate(()=>nav.picker(numberButton));
+    setupFontSize(root);
     if(!Exams.live())find('.explain-written').onclick=()=>WrittenTutor.open(run,q,p,next);
     if(!locked){
       const stem=find('.stem'),summary=stem.querySelector('summary');
-      find('.work-left').append(stem);stem.append(find('h3'));find('.compare-tabs').remove();
+      find('.work-left').append(stem);stem.append(find('.part-prompt'));find('.compare-tabs').remove();
       const toggle=document.createElement('button');toggle.id='toggle-stem';
       summary.hidden=true;find('.work-controls').prepend(toggle);
       const update=()=>{

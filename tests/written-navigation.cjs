@@ -63,9 +63,33 @@ const {pathToFileURL}=require('node:url'),fs=require('node:fs');
   assert.equal(await p.inputValue('#answer-text'),'第 3 题原稿');
   assert.deepEqual(await view(),before);
   assert.equal(await p.locator('.pad .ink-page path').count(),1);
+  const sizes=()=>p.evaluate(()=>['.stem p','.stem .katex','.part-prompt','#answer-text','.math-preview','.written-nav']
+    .map(s=>parseFloat(getComputedStyle(document.querySelector(s)).fontSize)));
+  // The first sheet can grow vertically when the prompt shrinks. Check the stroke on page two.
+  const stroke=()=>p.locator('.pad .ink-page path').evaluate(path=>{
+    const box=path.getBoundingClientRect(),port=path.closest('.ink-scroll').getBoundingClientRect();
+    return [box.left-port.left,box.top-port.top,box.width,box.height];
+  });
+  const standard=await sizes(),ink=await stroke();
+  const resizeText=async (from,to)=>{
+    await click('.written-size');
+    assert.equal(await p.innerText('#panel.anchored .written-sizes [aria-pressed=true]'),from);
+    await click('.written-sizes button:text-is("'+to+'")');
+    assert(await p.isHidden('#panel'));
+  };
+  for(const [from,to,scale] of [['标准','小',.875],['小','大',1.2],['大','特大',1.4]]){
+    await resizeText(from,to);
+    const actual=await sizes();
+    assert(actual.every((v,i)=>Math.abs(v-standard[i]*(i===actual.length-1?1:scale))<.05));
+  }
+  assert.equal(await p.inputValue('#answer-text'),'第 3 题原稿');
+  assert.equal(await p.locator('.pad .ink-page path').count(),1);
+  assert((await stroke()).every((v,i)=>Math.abs(v-ink[i])<1));
   await click(prev);await at('1-2');
   assert(await p.isDisabled(prev));
   await p.reload();await at('1-2');
+  await resizeText('特大','标准');
+  assert.deepEqual(await sizes(),standard);
   await p.keyboard.press('ArrowRight');await at('1-3');
   assert(await p.isHidden('.work-status'));
   assert.deepEqual(await p.evaluate(()=>[active.id,round.runs.length]),[original,3]);

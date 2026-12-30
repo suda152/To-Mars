@@ -2,16 +2,19 @@
 // independent of the number of pages and the paper zoom.
 const InkLive=(()=>{
   function layer(port){
+    // Keep the desktop preview in the browser's normal composition pass.
+    // Showing/hiding a desynchronized surface can flash the whole paper.
+    const direct=document.body.classList.contains('android');
     const canvas=document.createElement('canvas');
     canvas.className='ink-live';
-    canvas.hidden=true;
+    if(direct)canvas.hidden=true;
     canvas.setAttribute('aria-hidden','true');
     port.append(canvas);
     let ctx;
     return (rect,sx,sy,stroke,color)=>{
       const w=port.clientWidth,h=port.clientHeight;
       if(!w||!h||typeof Path2D==='undefined')return;
-      ctx??=canvas.getContext('2d',{alpha:true,desynchronized:true});
+      ctx??=canvas.getContext('2d',{alpha:true,desynchronized:direct});
       if(!ctx||ctx.isContextLost?.())return;
       const box=port.getBoundingClientRect();
       const x=rect.left-box.left-port.clientLeft,y=rect.top-box.top-port.clientTop;
@@ -19,8 +22,9 @@ const InkLive=(()=>{
       const pw=Math.round(w*ratio),ph=Math.round(h*ratio);
       if(canvas.width!==pw)canvas.width=pw;
       if(canvas.height!==ph)canvas.height=ph;
-      Object.assign(canvas.style,{left:port.scrollLeft+'px',top:port.scrollTop+'px',width:w+'px',height:h+'px'});
-      canvas.hidden=false;
+      canvas.style.left=port.scrollLeft+'px';
+      canvas.style.top=port.scrollTop+'px';
+      if(direct)canvas.hidden=false;
       ctx.save();
       ctx.setTransform(pw/w/sx,0,0,ph/h/sy,x*pw/w,y*ph/h);
       ctx.beginPath();ctx.rect(0,0,rect.width*sx,rect.height*sy);ctx.clip();
@@ -45,7 +49,9 @@ const InkLive=(()=>{
       function close(){
         ctx.restore();
         ctx.clearRect(0,0,pw,ph);
-        canvas.hidden=true;
+        if(direct)canvas.hidden=true;
+        // A scrolled preview must not keep the paper wide after zooming out.
+        canvas.style.left=canvas.style.top='0px';
       }
       return {draw,close};
     };

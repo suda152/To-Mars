@@ -13,7 +13,7 @@ const InkFeel=(()=>{
   }
   function mount(root,onPen){
     root.innerHTML=`<div class="nib-row" role="group" aria-label="笔型">
-      ${Object.entries(nibs).map(([k,name])=>`<button type="button" data-nib="${k}">${name}</button>`).join('')}
+      ${Object.entries(nibs).map(([k,name])=>`<button type="button" data-nib="${k}" aria-label="${name}" title="${name}">${icon(k,20)}${root.closest('.ink-settings')?name:''}</button>`).join('')}
       </div>
       <details><summary>书写手感</summary>
         ${Object.entries(sliders).map(([key,name])=>`<label>${name}<input aria-label="${name}" data-feel="${key}" type="range" min="0" max="100" step="5"><output></output></label>`).join('')}
@@ -64,5 +64,5 @@ const InkFeel=(()=>{
         (performance.now()<until||Math.max(e.width||0,e.height||0)>=36);
     };
   }
-  return {read,mount,guard};
+  return {read,mount,guard,nibName:key=>nibs[key]};
 })();

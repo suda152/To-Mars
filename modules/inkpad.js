@@ -97,7 +97,8 @@ const InkPad=(()=>{
       return c.toDataURL('image/png');
     });
   }
-  const shapes={free:'手写',line:'直线',arrow:'箭头',circle:'圆',ellipse:'椭圆',rect:'矩形',triangle:'三角形'};
+  const shapes={free:'手写',move:'选择移动',line:'直线',arrow:'箭头',circle:'圆',ellipse:'椭圆',rect:'矩形',triangle:'三角形'};
+  const shapeIcon=key=>icon(key==='arrow'?'diagonalArrow':key==='free'?'pen':key,21);
   // All tools emit the same page coordinates as pen strokes for erasing and export.
   function geometry(type,a,b,x,y){
     const dx=x-a,dy=y-b,r=Math.hypot(dx,dy);
@@ -119,15 +120,15 @@ const InkPad=(()=>{
   function mount(root,a,changed,photo=''){
     let h=photo?a.height:paperHeight(a);
     root.innerHTML=`<div class="ink-tools">
-      <button data-ink="pen" aria-expanded="false" title="点按选择笔色，长按左右滑动调粗细"><i></i><span></span>${icon('down',13)}</button>
-      <button data-ink="shape" aria-expanded="false" aria-label="绘图工具"><span></span>${icon('down',13)}</button>
+      <button data-ink="pen" aria-expanded="false"><i></i><span></span>${icon('down',13)}</button>
+      <button data-ink="shape" aria-expanded="false"><span></span>${icon('down',13)}</button>
       <div class="ink-popup shape-options" hidden>
-        ${Object.entries(shapes).map(([key,name])=>'<button type="button" data-shape="'+key+'">'+name+'</button>').join('')}
-        <span>从圆心向外拖动画圆，其他图形从起点拖到终点。选手写恢复自由书写。</span>
+        ${Object.entries(shapes).map(([key,name])=>`<button type="button" data-shape="${key}" title="${name}" aria-label="${name}">${shapeIcon(key)}</button>`).join('')}
+        <span>${icon('move',16)} 拖动线条或图形内部，点空白处取消选中。</span>
       </div>
-      <button data-ink="erase" aria-pressed="false">橡皮</button>
-      <button data-ink="undo" aria-label="撤销">${icon('undo',19)}</button><button data-ink="redo" aria-label="重做">${icon('redo',19)}</button>
-      <button data-ink="more-tools" aria-expanded="false">更多${icon('down',13)}</button><small></small>
+      <button data-ink="erase" aria-label="橡皮" title="橡皮" aria-pressed="false">${icon('eraser',20)}</button>
+      <button data-ink="undo" aria-label="撤销" title="撤销">${icon('undo',19)}</button><button data-ink="redo" aria-label="重做" title="重做">${icon('redo',19)}</button>
+      <button data-ink="more-tools" aria-label="更多工具" title="更多工具" aria-expanded="false">${icon('more',20)}</button><small></small>
       <div class="ink-popup pen-options" hidden>
         <div class="pen-row">${palette.map((v,i)=>`<button data-color="${i}" style="--swatch:${v}" aria-label="${names[i]}色笔"></button>`).join('')}</div>
         <div class="pen-row">${[1,3,5,8,12].map(n=>`<button data-size="${n}" aria-label="笔粗 ${n}"><i style="height:${n}px"></i></button>`).join('')}</div>
@@ -159,13 +160,17 @@ const InkPad=(()=>{
       const observer=new ResizeObserver(()=>requestAnimationFrame(fitHeight));
       observer.observe(port);
     }
-    let shape='free',zoom=1,eraser=false,drawing,gesture,selected=0;
+    let shape='free',zoom=1,eraser=false,drawing,gesture,selected=0,frame;
+    const moving=()=>shape==='move'&&!eraser;
+    function deselect(){frame?.remove();frame=null;}
     const fingers=new Map(),undo=[],redo=[];
     const tool=id=>root.querySelector('[data-ink="'+id+'"]');
     const size=root.querySelector('input'),paper=root.querySelector('select'),pen=tool('pen');
     const paletteBox=root.querySelector('.pen-options'),extra=root.querySelector('.extra-options');
     const shapeBox=root.querySelector('.shape-options');
-    InkFeel.mount(root.querySelector('.ink-feel'),()=>{eraser=false;shape='free';sync();});
+    const feel=root.querySelector('.ink-feel');
+    InkFeel.mount(feel,()=>{eraser=false;shape='free';sync();});
+    feel.addEventListener('inkchange',syncPen);
     function show(box){
       shapeBox.hidden=box!==shapeBox;
       tool('shape').setAttribute('aria-expanded',!shapeBox.hidden);
@@ -189,17 +194,33 @@ const InkPad=(()=>{
     pen.onpointerup=pen.onpointercancel=pen.onlostpointercapture=()=>{clearTimeout(hold);pen.classList.remove('adjusting');};
     paper.value=pattern;stack.dataset.pattern=photo?'blank':pattern;
     paper.onchange=()=>{stack.dataset.pattern=pattern=paper.value;show();};
-    function sync(){
-      size.value=weight;
-      tool('shape').querySelector('span').textContent=shape==='free'?'图形':shapes[shape];
-      tool('shape').setAttribute('aria-pressed',!eraser&&shape!=='free');
-      shapeBox.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.shape===shape));
+    function syncPen(){
+      const {nib}=InkFeel.read(),tip=pen.querySelector('i');
+      if(tip.dataset.tip!==nib){tip.dataset.tip=nib;tip.innerHTML=icon(nib,20);}
+      const label=InkFeel.nibName(nib)+' · '+names[color]+' · '+weight+' px';
+      pen.setAttribute('aria-label',label);
+      pen.title=label+'，长按左右滑动调粗细';
       pen.style.setProperty('--swatch',palette[color]);
       pen.querySelector('span').textContent=weight;
+    }
+    function sync(){
+      size.value=weight;
+      if(!moving())deselect();
+      port.classList.toggle('ink-select',moving());
+      const menu=tool('shape');
+      if(menu.dataset.current!==shape){
+        menu.dataset.current=shape;
+        menu.querySelector('span').innerHTML=shapeIcon(shape==='free'?'shapes':shape);
+        menu.title=shape==='free'?'图形':'图形 · '+shapes[shape];
+        menu.setAttribute('aria-label',menu.title);
+      }
+      menu.setAttribute('aria-pressed',!eraser&&shape!=='free');
+      shapeBox.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.shape===shape));
+      syncPen();
       root.querySelector('output').textContent=weight+' px';
       root.querySelectorAll('[data-color]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.color===color));
       root.querySelectorAll('[data-size]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.size===weight));
-      pen.setAttribute('aria-pressed',!eraser);
+      pen.setAttribute('aria-pressed',!eraser&&shape==='free');
       tool('erase').setAttribute('aria-pressed',eraser);
       tool('finger').textContent=finger?'手指可写':'仅笔书写';
       tool('undo').disabled=!undo.length;tool('redo').disabled=!redo.length;
@@ -234,9 +255,10 @@ const InkPad=(()=>{
     root.querySelector('.ink-tools').onclick=e=>{
       finish();
       const b=e.target.closest('button');if(!b)return;
+      deselect();
       if(b.dataset.color!==undefined){color=+b.dataset.color;eraser=false;sync();return;}
       if(b.dataset.size){setWidth(+b.dataset.size);return;}
-      if(b===pen){if(drag){drag=false;return;}eraser=false;show(paletteBox.hidden?paletteBox:null);sync();return;}
+      if(b===pen){if(drag){drag=false;return;}eraser=false;shape='free';show(paletteBox.hidden?paletteBox:null);sync();return;}
       if(b===tool('shape')){show(shapeBox.hidden?shapeBox:null);return;}
       if(b.dataset.shape){shape=b.dataset.shape;eraser=false;}
       if(b===tool('more-tools')){show(extra.hidden?extra:null);return;}
@@ -256,10 +278,11 @@ const InkPad=(()=>{
     };
     function finish(discard=false){
       if(!drawing)return;
-      const {index,before,writer,pen}=drawing;drawing=null;
+      const {index,before,writer,pen,move}=drawing;drawing=null;
       if(pen)rejectPalm({pointerType:'pen'});
       writer?.finish(discard);
-      if(discard){a.pages[index]=before;redraw(index);}
+      if(move)move.end(discard);
+      else if(discard){a.pages[index]=before;redraw(index);}
       else remember(index,before);
       if(resizeAfterStroke){requestAnimationFrame(resizeAfterStroke);resizeAfterStroke=null;}
     }
@@ -274,17 +297,83 @@ const InkPad=(()=>{
         if(finishPhoto===finish)finishPhoto=null;
       },{once:true});
     }
-    function intersects(s,x,y){
+    function intersects(s,x,y,radius=19){
       const xy=InkCurve.hitPoints(s);
       for(let i=0;i<xy.length;i+=2){
         const u=xy[i],v=xy[i+1],dx=(xy[i+2]??u)-u,dy=(xy[i+3]??v)-v;
         const t=Math.max(0,Math.min(1,((x-u)*dx+(y-v)*dy)/(dx*dx+dy*dy||1)));
-        if(Math.hypot(u+t*dx-x,v+t*dy-y)<19)return true;
+        if(Math.hypot(u+t*dx-x,v+t*dy-y)<radius)return true;
       }
       return false;
     }
+    // Older shapes have no type tag. Use their geometry and exclude pen curves.
+    // Prefer a nearby edge over the empty interior of a shape drawn on top.
+    function pick(strokes,x,y,reach){
+      let inside=-1;
+      for(let i=strokes.length-1;i>=0;i--){
+        const s=strokes[i],p=s.xy;
+        if(s.curve)continue;
+        const closed=(p.length===2*(ovalSteps+1)||p.length===8||p.length===10)&&p[0]===p.at(-2)&&p[1]===p.at(-1);
+        const arrow=p.length===10&&p[2]===p[6]&&p[3]===p[7];
+        if(!closed&&p.length!==4&&!arrow)continue;
+        if(intersects(s,x,y,reach+s.width/2))return i;
+        if(closed&&inside<0){
+          let odd=false;
+          for(let j=2;j<p.length;j+=2){
+            const u=p[j-2],v=p[j-1],a=p[j],b=p[j+1];
+            if((v>y)!==(b>y)&&x<u+(y-v)*(a-u)/(b-v))odd=!odd;
+          }
+          if(odd)inside=i;
+        }
+      }
+      return inside;
+    }
+    function beginMove(svg,index,rect,e){
+      deselect();
+      const before=a.pages[index],sx=width/rect.width,sy=h/rect.height;
+      const slot=pick(before,(e.clientX-rect.left)*sx,(e.clientY-rect.top)*sy,(e.pointerType==='touch'?12:7)*sx);
+      if(slot<0)return;
+      // A cached page can have fewer live SVG paths than stored strokes.
+      if(svg.parentElement!==stack){redraw(index);svg=stack.children[index];}
+      const node=svg.children[slot+(photo?1:0)],original=before[slot];
+      const box=node.getBBox(),radius=original.width/2,pad=radius+5*sx;
+      frame=document.createElementNS(svg.namespaceURI,'rect');
+      frame.setAttribute('class','ink-selection');
+      frame.setAttribute('x',box.x-pad);frame.setAttribute('y',box.y-pad);
+      frame.setAttribute('width',box.width+2*pad);frame.setAttribute('height',box.height+2*pad);
+      frame.setAttribute('rx',5*sx);
+      svg.append(frame);
+      const startX=e.clientX+port.scrollLeft,startY=e.clientY+port.scrollTop;
+      let dx=0,dy=0;
+      function clamp(delta,min,max){
+        // A circle may already extend off the page. Don't snap it on a tap.
+        return Math.max(Math.min(0,min,max),Math.min(Math.max(0,min,max),delta));
+      }
+      function drag(event){
+        const x=event.clientX+port.scrollLeft-startX,y=event.clientY+port.scrollTop-startY;
+        if(!dx&&!dy&&Math.hypot(x,y)<2)return;
+        dx=clamp(x*sx,radius-box.x,width-radius-box.x-box.width);
+        dy=clamp(y*sy,radius-box.y,h-radius-box.y-box.height);
+        const transform='translate('+dx+' '+dy+')';
+        node.setAttribute('transform',transform);
+        frame.setAttribute('transform',transform);
+      }
+      function end(cancel){
+        node.removeAttribute('transform');
+        if(cancel){deselect();return;}
+        if(!dx&&!dy)return;
+        // Keep the original immutable for undo. Commit only once on release.
+        const moved={...original,xy:original.xy.map((n,i)=>Math.round((n+(i%2?dy:dx))*100)/100)};
+        a.pages[index]=before.slice();
+        a.pages[index][slot]=moved;
+        node.setAttribute('d',path(moved));
+        remember(index,before);
+      }
+      return {drag,end};
+    }
     function point(e){
-      const {rect,index,stroke,node,writer}=drawing;
+      const {rect,index,stroke,node,writer,move}=drawing;
+      if(move)return move.drag(e);
       if(writer)return writer.draw(e);
       const x=Math.round((e.clientX-rect.left)*width/rect.width),y=Math.round((e.clientY-rect.top)*h/rect.height);
       if(eraser){
@@ -307,16 +396,24 @@ const InkPad=(()=>{
       show();
       if(Exams.live()&&Date.now()>=active.exam.deadline)return Exams.finish();
       const svg=e.target.closest('svg');
-      if(!svg||e.button!==0)return;
+      if(!svg||e.button!==0){if(!svg&&!drawing)deselect();return;}
       e.preventDefault();port.setPointerCapture(e.pointerId);
       if(e.pointerType==='touch'){
         fingers.set(e.pointerId,e);
-        if(!finger||fingers.size>1){finish(true);gesture=measure();return;}
+        if((!finger&&!moving())||fingers.size>1){finish(true);gesture=measure();return;}
       }
       if(e.pointerType==='pen'){finish(true);fingers.clear();gesture=null;}
       if(drawing)return;
       const rect=svg.getBoundingClientRect();
       const index=+svg.dataset.page,before=a.pages[index],stroke={width:weight,color,xy:[]};
+      if(moving()){
+        const move=beginMove(svg,index,rect,e);
+        if(move){
+          selected=index;
+          drawing={move,id:e.pointerId,pen:e.pointerType==='pen'};
+        }else if(e.pointerType==='touch')gesture=measure();
+        return;
+      }
       drawing={index,before,stroke,rect,id:e.pointerId,pen:e.pointerType==='pen'};
       if(!eraser){
         Object.assign(drawing,beginStroke(svg,rect,h,stroke,shape==='free'?preview:null,photo));
@@ -336,7 +433,7 @@ const InkPad=(()=>{
     port.onlostpointercapture=port.onpointerup=port.onpointercancel=e=>{
       if(drawing?.id===e.pointerId){
         if(e.type==='pointerup')point(e);
-        finish(!!drawing.anchor&&e.type==='pointercancel');
+        finish(drawing.move?e.type!=='pointerup':!!drawing.anchor&&e.type==='pointercancel');
       }
       if(fingers.delete(e.pointerId))gesture=fingers.size?measure():null;
     };

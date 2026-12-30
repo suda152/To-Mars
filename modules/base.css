@@ -4,7 +4,7 @@
    reading column. The column itself still follows .wrap and the side rail. */
 main.home-screen{width:100%;max-width:none;padding-top:0}
 body:has(.home-screen .home-art) > header{border-bottom-color:transparent;background:var(--bg)}
-body:has(.home-screen .home-art) > header :is(#nav-toggle,.search){background:var(--paper)}
+body:has(.home-screen .home-art) > header #nav-toggle{background:var(--paper)}
 .home-art{position:relative;isolation:isolate;padding:24px 0 8px}
 .home-art .field{
  position:absolute;z-index:-1;pointer-events:none;width:100%;height:100%;inset:0;
@@ -162,10 +162,6 @@ body:has(.home-screen .home-art) > header :is(#nav-toggle,.search){background:va
   body:not(.android) nav{gap:18px}
   .chapter>a{gap:10px;padding:18px 0 18px 15px}
 }
-@media(max-width:1000px){
-  body:not(.android) .search{width:38px;padding:0;justify-content:center}
-  body:not(.android) .search span,body:not(.android) kbd{display:none}
-}
 
 @media(max-width:820px){
   .dashboard{grid-template-columns:1fr;gap:16px}
@@ -194,13 +190,13 @@ body:has(.home-screen .home-art) > header :is(#nav-toggle,.search){background:va
 }
 @media(max-width:520px){
   .review-filters select{width:100%}
-  .rows .row:has(.fav),#results .row{gap:4px;padding-inline:8px}
+  .rows .row:has(.fav){gap:4px;padding-inline:8px}
   .row .symbol{width:40px;min-width:40px}
   .library .tabs{width:100%}
   .shuffle-all{margin:0}
   .course-list .add-course{font-size:.82rem}
   .board-head:has(.practice-actions){align-items:flex-start;flex-direction:column}
-  .android .tools .symbol,.android .tools .search{min-width:38px;width:38px}
+  .android .tools .symbol{min-width:38px;width:38px}
   .round-report{font-size:.875rem}
   .round-report small{font-size:.8rem}
   .log-front .row{gap:4px}
@@ -238,8 +234,7 @@ header .top{position:relative;flex-wrap:nowrap;gap:12px}
 .update-panel [hidden]{display:none}
 @media(max-width:560px){
   header .top{gap:10px}
-  .top .search span,.top .search kbd,.top .brand img{display:none}
-  .top .tools .search{width:44px;padding:0;justify-content:center}
+  .top .brand img{display:none}
   .top .brand{font-size:1.07rem}
 }
 @media(max-width:355px){.top .brand span{display:none}.top .brand img{display:block}}
